@@ -1,0 +1,83 @@
+# Topic: External Access Analyzer Guard
+# Keywords/Synonyms: IAM Access Analyzer, External Access, Cross-Account, Public Resource Audit
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+
+import os
+import json
+import boto3
+from botocore.config import Config
+from botocore.exceptions import ClientError
+
+BOTO_CFG = Config(retries={"max_attempts": 5, "mode": "adaptive"}, connect_timeout=5, read_timeout=15)
+REGION = os.environ.get("AWS_REGION", "us-east-1")
+ANALYZER_NAME = os.environ.get("EXTERNAL_ANALYZER_NAME", "VaultExternalAccessGuard")
+EXPECTED_ACCOUNT = os.environ.get("EXPECTED_AWS_ACCOUNT_ID", "")
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "ExternalAnalyzerControl",
+            "Effect": "Allow",
+            "Action": [
+                "access-analyzer:CreateAnalyzer",
+                "access-analyzer:GetAnalyzer",
+                "access-analyzer:ListAnalyzers",
+                "access-analyzer:DeleteAnalyzer",
+                "sts:GetCallerIdentity"
+            ],
+            "Resource": "*"
+        }
+    ]
+}
+
+def verify_account_lock(sts_client):
+    identity = sts_client.get_caller_identity()
+    account_id = identity["Account"]
+    if EXPECTED_ACCOUNT and account_id != EXPECTED_ACCOUNT:
+        raise RuntimeError(f"Account mismatch: expected {EXPECTED_ACCOUNT}, got {account_id}")
+    return account_id
+
+def ensure_external_analyzer(aa_client, analyzer_name):
+    paginator = aa_client.get_paginator("list_analyzers")
+    for page in paginator.paginate(type="ACCOUNT"):
+        for item in page.get("analyzers", []):
+            if item["name"] == analyzer_name:
+                return {"status": item["status"], "arn": item["arn"], "created": False}
+    response = aa_client.create_analyzer(
+        analyzerName=analyzer_name,
+        type="ACCOUNT",
+        tags={"Owner": "md-shafiq-cloud-architect", "Pillar": "Pillar-01", "Subject": "Subject-02"}
+    )
+    return {"status": "CREATING", "arn": response["arn"], "created": True}
+
+def audit_external_analyzer(aa_client, analyzer_name):
+    try:
+        details = aa_client.get_analyzer(analyzerName=analyzer_name)["analyzer"]
+        return {"name": details["name"], "status": details["status"], "type": details["type"]}
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "ResourceNotFoundException":
+            return {"name": analyzer_name, "status": "MISSING", "type": "ACCOUNT"}
+        raise
+
+def cleanup_resources(aa_client, analyzer_name):
+    try:
+        aa_client.delete_analyzer(analyzerName=analyzer_name)
+        return {"deleted": True, "analyzer": analyzer_name}
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "ResourceNotFoundException":
+            return {"deleted": False, "reason": "AlreadyRemoved"}
+        raise
+
+def run_guard(cleanup=False):
+    sts = boto3.client("sts", region_name=REGION, config=BOTO_CFG)
+    aa = boto3.client("accessanalyzer", region_name=REGION, config=BOTO_CFG)
+    account_id = verify_account_lock(sts)
+    if cleanup:
+        return {"account": account_id, "cleanup": cleanup_resources(aa, ANALYZER_NAME)}
+    ensured = ensure_external_analyzer(aa, ANALYZER_NAME)
+    audit = audit_external_analyzer(aa, ANALYZER_NAME)
+    return {"account": account_id, "ensured": ensured, "audit": audit}
+
+if __name__ == "__main__":
+    print(json.dumps(run_guard(cleanup=False), indent=2))

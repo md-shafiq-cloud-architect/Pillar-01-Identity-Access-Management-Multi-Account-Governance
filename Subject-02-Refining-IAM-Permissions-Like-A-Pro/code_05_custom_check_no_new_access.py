@@ -1,0 +1,59 @@
+# Topic: Custom Check No New Access
+# Keywords/Synonyms: CheckNoNewAccess, Privilege Escalation Diff, Baseline Policy Guard
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+
+import os
+import json
+import boto3
+from botocore.config import Config
+from botocore.exceptions import ClientError
+
+BOTO_CFG = Config(retries={"max_attempts": 5, "mode": "adaptive"}, connect_timeout=5, read_timeout=15)
+REGION = os.environ.get("AWS_REGION", "us-east-1")
+EXPECTED_ACCOUNT = os.environ.get("EXPECTED_AWS_ACCOUNT_ID", "")
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "CheckNoNewAccessOnly",
+            "Effect": "Allow",
+            "Action": ["access-analyzer:CheckNoNewAccess", "sts:GetCallerIdentity"],
+            "Resource": "*"
+        }
+    ]
+}
+
+def verify_account_lock(sts_client):
+    account_id = sts_client.get_caller_identity()["Account"]
+    if EXPECTED_ACCOUNT and account_id != EXPECTED_ACCOUNT:
+        raise RuntimeError(f"Invalid account context: {account_id}")
+    return account_id
+
+def verify_no_privilege_escalation(aa_client, baseline_policy, updated_policy, policy_type="IDENTITY_POLICY"):
+    try:
+        resp = aa_client.check_no_new_access(
+            newPolicyDocument=json.dumps(updated_policy),
+            existingPolicyDocument=json.dumps(baseline_policy),
+            policyType=policy_type
+        )
+        reasons = [item.get("description", "Privilege expansion detected") for item in resp.get("reasons", [])]
+        return {"result": resp["result"], "approved": resp["result"] == "PASS", "reasons": reasons}
+    except ClientError as exc:
+        return {"result": "ERROR", "approved": False, "reasons": [exc.response["Error"]["Code"]]}
+
+def cleanup_resources():
+    return {"stateless": True, "cleaned": 0, "note": "No cloud resources provisioned"}
+
+def run_diff_guard():
+    sts = boto3.client("sts", region_name=REGION, config=BOTO_CFG)
+    aa = boto3.client("accessanalyzer", region_name=REGION, config=BOTO_CFG)
+    account_id = verify_account_lock(sts)
+    bucket_arn = "arn:aws:s3:::vault-audit-logs-" + account_id + "/*"
+    baseline = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "s3:GetObject", "Resource": bucket_arn}]}
+    proposed = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "s3:DeleteObject"], "Resource": bucket_arn}]}
+    verdict = verify_no_privilege_escalation(aa, baseline, proposed)
+    return {"account": account_id, "noNewAccessCheck": verdict}
+
+if __name__ == "__main__":
+    print(json.dumps(run_diff_guard(), indent=2))

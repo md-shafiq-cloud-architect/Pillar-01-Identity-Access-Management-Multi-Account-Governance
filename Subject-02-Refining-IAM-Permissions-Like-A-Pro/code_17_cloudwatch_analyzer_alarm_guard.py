@@ -1,0 +1,73 @@
+# Topic: CloudWatch Analyzer Alarm Guard
+# Keywords/Synonyms: VaultValidatorLambdaErrorAlarm, Lambda Error Monitoring, SNS Alert
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+
+import os
+import json
+import boto3
+from botocore.config import Config
+from botocore.exceptions import ClientError
+
+BOTO_CFG = Config(retries={"max_attempts": 5, "mode": "adaptive"}, connect_timeout=5, read_timeout=15)
+REGION = os.environ.get("AWS_REGION", "us-east-1")
+ALARM_NAME = os.environ.get("VALIDATOR_ERROR_ALARM", "VaultValidatorLambdaErrorAlarm")
+FUNC_NAME = os.environ.get("VALIDATOR_FUNC_NAME", "LambdaPolicyValidatorFunction")
+SNS_TOPIC_ARN = os.environ.get("SNS_ALERT_TOPIC_ARN", "")
+EXPECTED_ACCOUNT = os.environ.get("EXPECTED_AWS_ACCOUNT_ID", "")
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "CloudWatchAlarmGuard",
+            "Effect": "Allow",
+            "Action": ["cloudwatch:PutMetricAlarm", "cloudwatch:DescribeAlarms", "cloudwatch:DeleteAlarms", "sts:GetCallerIdentity"],
+            "Resource": "*"
+        }
+    ]
+}
+
+def verify_account_lock(sts_client):
+    account_id = sts_client.get_caller_identity()["Account"]
+    if EXPECTED_ACCOUNT and account_id != EXPECTED_ACCOUNT:
+        raise RuntimeError(f"Account mismatch: {account_id}")
+    return account_id
+
+def ensure_validator_health_alarm(cw_client, alarm_name, func_name, topic_arn):
+    actions = [topic_arn] if topic_arn else []
+    cw_client.put_metric_alarm(
+        AlarmName=alarm_name,
+        AlarmDescription="Alerts Cloud Admin if IAM policy validator Lambda fails",
+        ActionsEnabled=bool(actions),
+        AlarmActions=actions,
+        MetricName="Errors",
+        Namespace="AWS/Lambda",
+        Statistic="Sum",
+        Dimensions=[{"Name": "FunctionName", "Value": func_name}],
+        Period=300,
+        EvaluationPeriods=1,
+        Threshold=1.0,
+        ComparisonOperator="GreaterThanOrEqualToThreshold",
+        TreatMissingData="notBreaching"
+    )
+    alarms = cw_client.describe_alarms(AlarmNames=[alarm_name]).get("MetricAlarms", [])
+    state = alarms[0]["StateValue"] if alarms else "UNKNOWN"
+    return {"alarmName": alarm_name, "state": state, "snsBound": bool(actions)}
+
+def cleanup_resources(cw_client, alarm_name):
+    try:
+        cw_client.delete_alarms(AlarmNames=[alarm_name])
+        return {"deleted": True, "alarmName": alarm_name}
+    except ClientError as exc:
+        return {"deleted": False, "reason": exc.response["Error"]["Code"]}
+
+def run_alarm_guard(cleanup=False):
+    sts = boto3.client("sts", region_name=REGION, config=BOTO_CFG)
+    cw = boto3.client("cloudwatch", region_name=REGION, config=BOTO_CFG)
+    account_id = verify_account_lock(sts)
+    if cleanup:
+        return {"account": account_id, "cleanup": cleanup_resources(cw, ALARM_NAME)}
+    return {"account": account_id, "alarm": ensure_validator_health_alarm(cw, ALARM_NAME, FUNC_NAME, SNS_TOPIC_ARN)}
+
+if __name__ == "__main__":
+    print(json.dumps(run_alarm_guard(cleanup=False), indent=2))

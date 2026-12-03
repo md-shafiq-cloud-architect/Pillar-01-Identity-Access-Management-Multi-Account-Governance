@@ -1,0 +1,78 @@
+# Topic: CodePipeline Security Gate
+# Keywords/Synonyms: VaultIamPolicySecurityGate, Shift-Left CI/CD Pipeline Gate
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+
+import os
+import json
+import boto3
+from botocore.config import Config
+from botocore.exceptions import ClientError
+
+BOTO_CFG = Config(retries={"max_attempts": 5, "mode": "adaptive"}, connect_timeout=5, read_timeout=15)
+REGION = os.environ.get("AWS_REGION", "us-east-1")
+PIPELINE_NAME = os.environ.get("SECURITY_PIPELINE_NAME", "VaultIamPolicySecurityGate")
+ARTIFACT_BUCKET = os.environ.get("PIPELINE_ARTIFACT_BUCKET", "")
+PIPELINE_ROLE_ARN = os.environ.get("PIPELINE_SERVICE_ROLE_ARN", "")
+EXPECTED_ACCOUNT = os.environ.get("EXPECTED_AWS_ACCOUNT_ID", "")
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "CodePipelineSecurityGate",
+            "Effect": "Allow",
+            "Action": [
+                "codepipeline:CreatePipeline", "codepipeline:GetPipeline",
+                "codepipeline:DeletePipeline", "iam:PassRole", "sts:GetCallerIdentity"
+            ],
+            "Resource": "*"
+        }
+    ]
+}
+
+def verify_account_lock(sts_client):
+    account_id = sts_client.get_caller_identity()["Account"]
+    if EXPECTED_ACCOUNT and account_id != EXPECTED_ACCOUNT:
+        raise RuntimeError(f"Account lock failed: {account_id}")
+    return account_id
+
+def build_pipeline_definition(name, role_arn, bucket_name):
+    return {
+        "name": name, "roleArn": role_arn, "version": 1,
+        "artifactStore": {"type": "S3", "location": bucket_name},
+        "stages": [
+            {"name": "Source", "actions": [{"name": "PolicySource", "actionTypeId": {"category": "Source", "owner": "AWS", "provider": "CodeCommit", "version": "1"}, "outputArtifacts": [{"name": "SourceOut"}], "configuration": {"RepositoryName": "vault-iam-policy-iac-repo", "BranchName": "main"}}]},
+            {"name": "SecurityScan", "actions": [{"name": "AccessAnalyzerGate", "actionTypeId": {"category": "Build", "owner": "AWS", "provider": "CodeBuild", "version": "1"}, "inputArtifacts": [{"name": "SourceOut"}], "configuration": {"ProjectName": "IacScanPolicyValidator"}}]}
+        ]
+    }
+
+def ensure_security_pipeline(cp_client, name, role_arn, bucket_name):
+    try:
+        existing = cp_client.get_pipeline(name=name)["pipeline"]
+        return {"pipelineName": existing["name"], "created": False}
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "PipelineNotFoundException":
+            raise
+    definition = build_pipeline_definition(name, role_arn, bucket_name)
+    created = cp_client.create_pipeline(pipeline=definition)["pipeline"]
+    return {"pipelineName": created["name"], "created": True}
+
+def cleanup_resources(cp_client, name):
+    try:
+        cp_client.delete_pipeline(name=name)
+        return {"deleted": True, "pipeline": name}
+    except ClientError as exc:
+        return {"deleted": False, "reason": exc.response["Error"]["Code"]}
+
+def run_pipeline_guard(cleanup=False):
+    sts = boto3.client("sts", region_name=REGION, config=BOTO_CFG)
+    cp = boto3.client("codepipeline", region_name=REGION, config=BOTO_CFG)
+    account_id = verify_account_lock(sts)
+    if cleanup:
+        return {"account": account_id, "cleanup": cleanup_resources(cp, PIPELINE_NAME)}
+    bucket = ARTIFACT_BUCKET or ("vault-iam-artifacts-" + account_id)
+    role = PIPELINE_ROLE_ARN or ("arn:aws:iam::" + account_id + ":role/VaultCodePipelineRole")
+    return {"account": account_id, "pipeline": ensure_security_pipeline(cp, PIPELINE_NAME, role, bucket)}
+
+if __name__ == "__main__":
+    print(json.dumps(run_pipeline_guard(cleanup=False), indent=2))
