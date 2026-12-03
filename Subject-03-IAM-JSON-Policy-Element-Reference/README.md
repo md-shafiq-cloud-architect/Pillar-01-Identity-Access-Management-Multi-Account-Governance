@@ -147,3 +147,4 @@ Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `GUARD_POLICY_NAME`, and `TRUSTIN
 
 ### `code_18_explicit_vs_implicit_deny_conflict_detector.py`
 Export `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before running `enforce_deny_conflict_guard()`. Call `cleanup_resources(iam_handle, artifacts)` or delete the managed policy in IAM to remove the explicit report deny rule.
+
