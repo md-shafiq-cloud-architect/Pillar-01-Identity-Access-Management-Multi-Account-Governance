@@ -91,3 +91,59 @@ This verifier validates cross-account AWS requests by checking that both the Tru
 This detector classifies every requested IAM action into `EXPLICIT_DENY`, `EXPLICIT_ALLOW`, or `IMPLICIT_DENY` to verify that sensitive reporting or mutation APIs remain blocked even when broad wildcard allows (`iam:Get*`, `iam:List*`) exist. Assuming a wildcard `Allow` permits every matching API ignores overlapping `Deny` statements, while assuming an unmentioned action is safe overlooks hidden broad grants. It provides clear permission outcome visibility at the cost of paginating through all local policies during audits.
 * **Q: Why is `iam:GetOrganizationsAccessReport` denied when a policy has `Allow: ["iam:Get*"]` and `Deny: ["iam:*Report"]`?** Because an `Explicit Deny` always overrides an `Explicit Allow` regardless of statement order.
 * **Q: What is the default AWS decision when no policy statement mentions an action?** AWS enforces an `Implicit Deny` by default, blocking the request unless an explicit `Allow` exists.
+
+## Part B: Production Control, Mutation & Kill-Switch Manual
+
+### `code_01_policy_version_and_mutually_exclusive_linter.py`
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before running `enforce_grammar_guard()`. Execute `cleanup_resources(iam_handle, artifacts)` or delete the managed policy in the IAM console to remove created baseline artifacts cleanly.
+
+### `code_02_resource_policy_uuid_and_sid_enforcer.py`
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_QUEUE_NAME` before invoking `enforce_uuid_sid_guard()`. Run `cleanup_resources(sqs_handle, artifacts)` or delete the SQS queue in the console to tear down test resources.
+
+### `code_03_wildcard_principal_and_notprincipal_guard.py`
+Provide `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_BUCKET_NAME` before calling `enforce_principal_guard()`. Trigger `cleanup_resources(s3_handle, artifacts)` to remove the bucket policy and delete the guard bucket safely.
+
+### `code_04_service_principal_regional_optin_validator.py`
+Set `EXPECTED_ACCOUNT_ID`, an opt-in `AWS_REGION` (such as `ap-south-2`), and `GUARD_TOPIC_NAME` prior to running `enforce_optin_service_guard()`. Call `cleanup_resources(sns_handle, artifacts)` or delete the SNS topic in the console to revoke the resource.
+
+### `code_05_notaction_privilege_escalation_guard.py`
+Export `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before executing `enforce_notaction_guard()`. Run `cleanup_resources(iam_handle, artifacts)` or detach and delete the IAM policy to lift the non-MFA restriction immediately.
+
+### `code_06_notresource_allow_wildcard_blocker.py`
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `GUARD_POLICY_NAME`, and `PAYROLL_BUCKET_ARN` before calling `enforce_notresource_guard()`. Run `cleanup_resources(iam_handle, artifacts)` or delete the managed policy in IAM to remove the resource isolation rule.
+
+### `code_07_s3_home_folder_policy_variable_builder.py`
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `GUARD_POLICY_NAME`, and `SHARED_HOME_BUCKET` prior to running `deploy_home_folder_guard()`. Execute `cleanup_resources(iam_handle, artifacts)` or detach the policy from IAM groups to revoke dynamic folder access.
+
+### `code_08_mfa_age_and_token_null_check_guard.py`
+Export `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `GUARD_POLICY_NAME`, and `MAX_MFA_AGE_SECONDS` before invoking `enforce_mfa_token_guard()`. Call `cleanup_resources(iam_handle, artifacts)` or delete the policy in IAM to lift MFA age and temporary-token checks.
+
+### `code_09_secure_transport_and_source_ip_guard.py`
+Provide `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `GUARD_POLICY_NAME`, and comma-separated `CORP_ALLOWED_CIDRS` before running `enforce_network_guard()`. Trigger `cleanup_resources(iam_handle, artifacts)` or detach the policy in IAM immediately if valid engineers are blocked by an IP change.
+
+### `code_10_multivalued_tag_forall_forany_guard.py`
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before calling `enforce_multivalued_tag_guard()`. Run `cleanup_resources(iam_handle, artifacts)` or delete the IAM policy to remove tag prefix and forbidden-key enforcement.
+
+### `code_11_abac_request_and_resource_tag_enforcer.py`
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before invoking `enforce_abac_tag_guard()`. Run `cleanup_resources(iam_handle, artifacts)` or detach the managed policy in IAM to remove ABAC tag and cluster restrictions.
+
+### `code_12_ifexists_missing_context_key_auditor.py`
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` prior to running `enforce_ifexists_guard()`. Execute `cleanup_resources(iam_handle, artifacts)` or delete the IAM policy to remove the EC2 instance-type guard.
+
+### `code_13_multi_condition_and_nor_logic_simulator.py`
+Export `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before calling `enforce_multi_condition_guard()`. Trigger `cleanup_resources(iam_handle, artifacts)` or delete the managed policy in IAM to tear down the condition guard.
+
+### `code_14_access_analyzer_policy_grammar_validator.py`
+Provide `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before executing `enforce_access_analyzer_validation()`. Call `cleanup_resources(iam_handle, artifacts)` or delete the validator policy in IAM after CI/CD audits complete.
+
+### `code_15_single_account_parc_evaluation_engine.py`
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before running `enforce_parc_evaluation_guard()`. Execute `cleanup_resources(iam_handle, artifacts)` or delete the IAM policy to remove the simulated PARC baseline.
+
+### `code_16_permissions_boundary_intersection_guard.py`
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_BOUNDARY_NAME` before calling `enforce_boundary_intersection_guard()`. Run `cleanup_resources(iam_handle, artifacts)` or detach and delete the boundary policy in IAM to remove the permission ceiling.
+
+### `code_17_cross_account_dual_trust_verifier.py`
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `GUARD_POLICY_NAME`, and `TRUSTING_BUCKET_ARN` prior to invoking `enforce_cross_account_guard()`. Execute `cleanup_resources(iam_handle, artifacts)` or delete the IAM policy in the trusted account to revoke cross-account write access.
+
+### `code_18_explicit_vs_implicit_deny_conflict_detector.py`
+Export `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, and `GUARD_POLICY_NAME` before running `enforce_deny_conflict_guard()`. Call `cleanup_resources(iam_handle, artifacts)` or delete the managed policy in IAM to remove the explicit report deny rule.
