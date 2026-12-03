@@ -42,3 +42,9 @@
 | [code_16_s3_permissions_artifact_guard.py](./Subject-02-Refining-IAM-Permissions-Like-A-Pro/code_16_s3_permissions_artifact_guard.py) | Subject-02-Refining-IAM-Permissions-Like-A-Pro | **S3 Permissions Artifact Guard** — permissions.json Bucket, Block Public Access, AES-256, TLS Only |
 | [code_17_cloudwatch_analyzer_alarm_guard.py](./Subject-02-Refining-IAM-Permissions-Like-A-Pro/code_17_cloudwatch_analyzer_alarm_guard.py) | Subject-02-Refining-IAM-Permissions-Like-A-Pro | **CloudWatch Analyzer Alarm Guard** — VaultValidatorLambdaErrorAlarm, Lambda Error Monitoring, SNS Alert |
 | [code_18_sandbox_master_teardown_guard.py](./Subject-02-Refining-IAM-Permissions-Like-A-Pro/code_18_sandbox_master_teardown_guard.py) | Subject-02-Refining-IAM-Permissions-Like-A-Pro | **Sandbox Master Teardown Guard** — Reverse-Order Teardown, Sandbox Cleanup, Cost Protection Kill-Switch |
+
+## Subject-03: IAM JSON Policy Element Reference
+
+| Code ID | File Link | Topic | Search Keywords |
+| :--- | :--- | :--- | :--- |
+
