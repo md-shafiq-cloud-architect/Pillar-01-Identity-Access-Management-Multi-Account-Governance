@@ -172,3 +172,4 @@ Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `JWT`, `STS_EXP_EPOCH`, and `REFR
 
 ### `code_21_master_genai_idc_teardown.py` — Runtime & Teardown Control
 Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `QBUS_APP_ID`, `QDEV_APP_ARN`, `CDK_ASSETS_STACK`, `BASE_LAB_STACK`, and `IDC_INSTANCE_ARN` to execute full reverse-order teardown; the script defaults to `DRY_RUN_SAFE` unless `CONFIRM_MASTER_TEARDOWN=true` (and optionally `DELETE_IDC_INSTANCE=true`) is explicitly passed.
+

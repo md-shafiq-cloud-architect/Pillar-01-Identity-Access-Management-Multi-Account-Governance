@@ -91,3 +91,4 @@ Creates a CloudWatch metric alarm (`VaultValidatorLambdaErrorAlarm`) monitoring 
 Executes a deterministic reverse-order cleanup across the workshop stack (CodePipeline -> CodeBuild -> CodeCommit -> EventBridge -> Lambda -> Alarm -> Analyzers) requiring `confirm_teardown=True`.
 - **Async Q&A 1:** *Why default `confirm_teardown` to `False`?* Prevents accidental resource deletion without explicit operator confirmation.
 - **Async Q&A 2:** *Why remove EventBridge targets before `delete_rule`?* Prevents `ValidationException` on active rules.
+

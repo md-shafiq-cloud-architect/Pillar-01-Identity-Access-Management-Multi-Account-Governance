@@ -184,3 +184,4 @@ Configure TARGET_ROLE_NAME, CLOUDTRAIL_ARN, and ACCESS_ROLE_ARN to generate leas
 
 ### code_22_unused_credentials_rotator_reaper.py
 Set MAX_IDLE_DAYS (default 90) and PROTECTED_BREAKGLASS_USER before running the credential audit in dry_run=True mode, then switch dry_run=False to deactivate stale access keys safely. Because key deactivation is non-destructive, administrators can re-enable any deactivated key via iam.update_access_key(..., Status="Active") without infrastructure teardown.
+
