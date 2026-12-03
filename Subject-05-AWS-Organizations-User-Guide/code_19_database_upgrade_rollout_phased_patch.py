@@ -1,0 +1,106 @@
+# Topic: Code 19 Database Upgrade Rollout Phased Patch
+# Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_19_database_upgrade_rollout_phased_patch.py
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+import json
+import os
+import boto3
+from botocore.exceptions import ClientError
+
+REGION = "us-east-1"
+EXPECTED_ORG_ID = os.environ.get("AWS_ORG_ID", "o-example12345")
+POLICY_NAME = "OrgDatabasePhasedUpgradeRolloutPolicy"
+MAX_POLICY_BYTES = 5120
+CREATED_RESOURCES = {}
+
+LEAST_PRIVILEGE_IAM_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {"Effect": "Allow", "Action": ["sts:GetCallerIdentity"], "Resource": "*"},
+        {"Effect": "Allow", "Action": ["organizations:DescribeOrganization", "organizations:ListRoots", "organizations:EnablePolicyType", "organizations:CreatePolicy", "organizations:UpdatePolicy", "organizations:AttachPolicy", "organizations:DetachPolicy", "organizations:DeletePolicy", "organizations:ListPolicies"], "Resource": "*"}
+    ]
+}
+
+UPGRADE_ROLLOUT_DOC = {
+    "upgrade_rollout": {
+        "default": {
+            "patch_order": {"@@assign": "last"},
+            "@@operators_allowed_for_child_policies": ["@@none"]
+        },
+        "tags": {
+            "Environment": {
+                "tag_values": {
+                    "dev": {"patch_order": {"@@assign": "first"}},
+                    "qa": {"patch_order": {"@@assign": "second"}},
+                    "prod": {"patch_order": {"@@assign": "last"}}
+                },
+                "@@operators_allowed_for_child_policies": ["@@none"]
+            }
+        }
+    }
+}
+
+def verify_account_lock(sts_client, org_client):
+    caller = sts_client.get_caller_identity()
+    org = org_client.describe_organization()["Organization"]
+    if org["MasterAccountId"] != caller["Account"]:
+        raise RuntimeError("Execution blocked: Must run from Management Account.")
+    if EXPECTED_ORG_ID != "o-example12345" and org["Id"] != EXPECTED_ORG_ID:
+        raise RuntimeError("Organization ID mismatch.")
+    return org
+
+def deploy_upgrade_rollout_policy(org_client):
+    content = json.dumps(UPGRADE_ROLLOUT_DOC, separators=(",", ":"))
+    if len(content.encode("utf-8")) > MAX_POLICY_BYTES:
+        raise ValueError(f"Upgrade rollout policy exceeds {MAX_POLICY_BYTES} byte limit.")
+    root_info = org_client.list_roots()["Roots"][0]
+    root_id = root_info["Id"]
+    enabled = [p["Type"] for p in root_info.get("PolicyTypes", []) if p["Status"] == "ENABLED"]
+    if "UPGRADE_ROLLOUT_POLICY" not in enabled:
+        org_client.enable_policy_type(RootId=root_id, PolicyType="UPGRADE_ROLLOUT_POLICY")
+    paginator = org_client.get_paginator("list_policies")
+    policy_id = None
+    for page in paginator.paginate(Filter="UPGRADE_ROLLOUT_POLICY"):
+        for pol in page["Policies"]:
+            if pol["Name"] == POLICY_NAME:
+                policy_id = pol["Id"]
+                break
+    if not policy_id:
+        resp = org_client.create_policy(
+            Content=content,
+            Description="Enforces First(Dev) -> Second(QA) -> Last(Prod) RDS/Aurora patch order.",
+            Name=POLICY_NAME,
+            Type="UPGRADE_ROLLOUT_POLICY"
+        )
+        policy_id = resp["Policy"]["PolicySummary"]["Id"]
+        CREATED_RESOURCES["policy_id"] = policy_id
+    else:
+        org_client.update_policy(PolicyId=policy_id, Content=content)
+    try:
+        org_client.attach_policy(PolicyId=policy_id, TargetId=root_id)
+        CREATED_RESOURCES["attached_root"] = root_id
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "DuplicatePolicyAttachmentException":
+            raise
+    return {"root_id": root_id, "policy_id": policy_id, "bytes": len(content.encode("utf-8"))}
+
+def cleanup_resources(org_client):
+    if "attached_root" in CREATED_RESOURCES and "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.detach_policy(PolicyId=CREATED_RESOURCES["policy_id"], TargetId=CREATED_RESOURCES["attached_root"])
+        except ClientError:
+            pass
+    if "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.delete_policy(PolicyId=CREATED_RESOURCES["policy_id"])
+        except ClientError:
+            pass
+
+def main():
+    sts = boto3.client("sts", region_name=REGION)
+    orgs = boto3.client("organizations", region_name=REGION)
+    verify_account_lock(sts, orgs)
+    res = deploy_upgrade_rollout_policy(orgs)
+    print(json.dumps({"status": "ENFORCED", "upgrade_rollout": res}))
+
+if __name__ == "__main__":
+    main()

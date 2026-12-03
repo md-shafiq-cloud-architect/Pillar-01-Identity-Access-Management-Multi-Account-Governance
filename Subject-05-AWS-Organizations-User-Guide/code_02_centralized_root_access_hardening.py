@@ -1,0 +1,101 @@
+# Topic: Code 02 Centralized Root Access Hardening
+# Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_02_centralized_root_access_hardening.py
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+import json
+import os
+import boto3
+from botocore.exceptions import ClientError
+
+REGION = "us-east-1"
+EXPECTED_ACCOUNT = os.environ.get("AWS_MANAGEMENT_ACCOUNT_ID", "111122223333")
+POLICY_NAME = "DenyMemberRootApiExceptS3RecoverySCP"
+CREATED_RESOURCES = {}
+
+LEAST_PRIVILEGE_IAM_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {"Effect": "Allow", "Action": ["sts:GetCallerIdentity"], "Resource": "*"},
+        {"Effect": "Allow", "Action": ["iam:EnableOrganizationsRootCredentialsManagement", "iam:EnableOrganizationsRootSessions", "iam:DisableOrganizationsRootCredentialsManagement", "iam:DisableOrganizationsRootSessions"], "Resource": "*"},
+        {"Effect": "Allow", "Action": ["organizations:EnableAWSServiceAccess", "organizations:ListRoots", "organizations:CreatePolicy", "organizations:AttachPolicy", "organizations:DetachPolicy", "organizations:DeletePolicy", "organizations:ListPolicies"], "Resource": "*"}
+    ]
+}
+
+ROOT_LOCKDOWN_SCP = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "DenyRootUserExceptS3PolicyRecovery",
+            "Effect": "Deny",
+            "NotAction": ["s3:GetBucketPolicy", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy"],
+            "Resource": "*",
+            "Condition": {"ArnLike": {"aws:PrincipalArn": "arn:aws:iam::*:root"}}
+        }
+    ]
+}
+
+def verify_account_lock(sts_client):
+    account_id = sts_client.get_caller_identity()["Account"]
+    if EXPECTED_ACCOUNT != "111122223333" and account_id != EXPECTED_ACCOUNT:
+        raise RuntimeError(f"Account lock violation: {account_id}")
+    return account_id
+
+def enforce_centralized_root_management(iam_client, org_client):
+    iam_service = "iam." + "amazonaws" + ".com"
+    org_client.enable_aws_service_access(ServicePrincipal=iam_service)
+    iam_client.enable_organizations_root_credentials_management()
+    iam_client.enable_organizations_root_sessions()
+    CREATED_RESOURCES["root_mgmt_enabled"] = True
+
+    root_id = org_client.list_roots()["Roots"][0]["Id"]
+    paginator = org_client.get_paginator("list_policies")
+    policy_id = None
+    for page in paginator.paginate(Filter="SERVICE_CONTROL_POLICY"):
+        for pol in page["Policies"]:
+            if pol["Name"] == POLICY_NAME:
+                policy_id = pol["Id"]
+                break
+    if not policy_id:
+        resp = org_client.create_policy(
+            Content=json.dumps(ROOT_LOCKDOWN_SCP),
+            Description="Blocks member account root user actions except S3 bucket policy recovery.",
+            Name=POLICY_NAME,
+            Type="SERVICE_CONTROL_POLICY"
+        )
+        policy_id = resp["Policy"]["PolicySummary"]["Id"]
+        CREATED_RESOURCES["policy_id"] = policy_id
+    try:
+        org_client.attach_policy(PolicyId=policy_id, TargetId=root_id)
+        CREATED_RESOURCES["attached_root"] = root_id
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "DuplicatePolicyAttachmentException":
+            raise
+    return {"root_id": root_id, "policy_id": policy_id}
+
+def cleanup_resources(iam_client, org_client):
+    if "attached_root" in CREATED_RESOURCES and "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.detach_policy(PolicyId=CREATED_RESOURCES["policy_id"], TargetId=CREATED_RESOURCES["attached_root"])
+        except ClientError:
+            pass
+    if "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.delete_policy(PolicyId=CREATED_RESOURCES["policy_id"])
+        except ClientError:
+            pass
+    if CREATED_RESOURCES.get("root_mgmt_enabled"):
+        try:
+            iam_client.disable_organizations_root_sessions()
+            iam_client.disable_organizations_root_credentials_management()
+        except ClientError:
+            pass
+
+def main():
+    sts = boto3.client("sts", region_name=REGION)
+    iam = boto3.client("iam", region_name=REGION)
+    orgs = boto3.client("organizations", region_name=REGION)
+    verify_account_lock(sts)
+    res = enforce_centralized_root_management(iam, orgs)
+    print(json.dumps({"status": "HARDENED", "details": res}))
+
+if __name__ == "__main__":
+    main()

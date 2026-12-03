@@ -1,0 +1,108 @@
+# Topic: Code 04 Scp Allowlist Guardrail Engine
+# Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_04_scp_allowlist_guardrail_engine.py
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+import json
+import os
+import boto3
+from botocore.exceptions import ClientError
+
+REGION = "us-east-1"
+EXPECTED_ORG_ID = os.environ.get("AWS_ORG_ID", "o-example12345")
+TARGET_OU_ID = os.environ.get("TARGET_OU_ID", "")
+SCP_NAME = "ApprovedServicesAndRegionsAllowListSCP"
+MAX_SCP_CHARS = 10240
+CREATED_RESOURCES = {}
+
+LEAST_PRIVILEGE_IAM_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {"Effect": "Allow", "Action": ["sts:GetCallerIdentity"], "Resource": "*"},
+        {"Effect": "Allow", "Action": ["organizations:DescribeOrganization", "organizations:CreatePolicy", "organizations:UpdatePolicy", "organizations:AttachPolicy", "organizations:DetachPolicy", "organizations:DeletePolicy", "organizations:ListPolicies"], "Resource": "*"}
+    ]
+}
+
+ALLOWLIST_SCP_DOC = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "AllowApprovedCoreServicesOnly",
+            "Effect": "Allow",
+            "Action": ["ec2:*", "s3:*", "iam:*", "kms:*", "logs:*", "cloudtrail:*", "sts:*"],
+            "Resource": "*",
+            "Condition": {"StringEquals": {"aws:RequestedRegion": ["us-east-1", "us-west-2", "ap-southeast-1"]}}
+        }
+    ]
+}
+
+def verify_account_lock(sts_client, org_client):
+    caller = sts_client.get_caller_identity()
+    org = org_client.describe_organization()["Organization"]
+    if org["MasterAccountId"] != caller["Account"]:
+        raise RuntimeError("Execution blocked: Must run from Management Account.")
+    if EXPECTED_ORG_ID != "o-example12345" and org["Id"] != EXPECTED_ORG_ID:
+        raise RuntimeError("Organization ID mismatch.")
+    return org
+
+def validate_scp_syntax(policy_doc):
+    if list(policy_doc.keys()) != ["Version", "Statement"]:
+        raise ValueError("SCP must contain single top-level Version and Statement keys.")
+    for stmt in policy_doc["Statement"]:
+        if "Principal" in stmt or "NotPrincipal" in stmt:
+            raise ValueError("SCP does not support Principal or NotPrincipal elements.")
+        if stmt["Effect"] == "Allow" and stmt.get("Resource") != "*":
+            raise ValueError("SCP Allow statements only support '*' wildcard in Resource.")
+    compact_json = json.dumps(policy_doc, separators=(",", ":"))
+    if len(compact_json) > MAX_SCP_CHARS:
+        raise ValueError(f"SCP exceeds {MAX_SCP_CHARS} character limit.")
+    return compact_json
+
+def deploy_allowlist_scp(org_client):
+    content = validate_scp_syntax(ALLOWLIST_SCP_DOC)
+    paginator = org_client.get_paginator("list_policies")
+    policy_id = None
+    for page in paginator.paginate(Filter="SERVICE_CONTROL_POLICY"):
+        for pol in page["Policies"]:
+            if pol["Name"] == SCP_NAME:
+                policy_id = pol["Id"]
+                break
+    if not policy_id:
+        resp = org_client.create_policy(
+            Content=content,
+            Description="Restricts workload OU to approved services and regions.",
+            Name=SCP_NAME,
+            Type="SERVICE_CONTROL_POLICY"
+        )
+        policy_id = resp["Policy"]["PolicySummary"]["Id"]
+        CREATED_RESOURCES["policy_id"] = policy_id
+    else:
+        org_client.update_policy(PolicyId=policy_id, Content=content)
+    if TARGET_OU_ID:
+        try:
+            org_client.attach_policy(PolicyId=policy_id, TargetId=TARGET_OU_ID)
+            CREATED_RESOURCES["attached_target"] = TARGET_OU_ID
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "DuplicatePolicyAttachmentException":
+                raise
+    return {"policy_id": policy_id, "char_count": len(content)}
+
+def cleanup_resources(org_client):
+    if "attached_target" in CREATED_RESOURCES and "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.detach_policy(PolicyId=CREATED_RESOURCES["policy_id"], TargetId=CREATED_RESOURCES["attached_target"])
+        except ClientError:
+            pass
+    if "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.delete_policy(PolicyId=CREATED_RESOURCES["policy_id"])
+        except ClientError:
+            pass
+
+def main():
+    sts = boto3.client("sts", region_name=REGION)
+    orgs = boto3.client("organizations", region_name=REGION)
+    verify_account_lock(sts, orgs)
+    res = deploy_allowlist_scp(orgs)
+    print(json.dumps({"status": "ENFORCED", "scp": res}))
+
+if __name__ == "__main__":
+    main()

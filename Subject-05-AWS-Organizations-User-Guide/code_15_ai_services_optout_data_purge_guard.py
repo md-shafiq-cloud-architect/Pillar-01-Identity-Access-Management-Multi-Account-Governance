@@ -1,0 +1,107 @@
+# Topic: Code 15 Ai Services Optout Data Purge Guard
+# Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_15_ai_services_optout_data_purge_guard.py
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+import json
+import os
+import boto3
+from botocore.exceptions import ClientError
+
+REGION = "us-east-1"
+EXPECTED_ORG_ID = os.environ.get("AWS_ORG_ID", "o-example12345")
+POLICY_NAME = "OrgGlobalAIServicesOptOutLock"
+MAX_POLICY_CHARS = 2500
+CREATED_RESOURCES = {}
+
+LEAST_PRIVILEGE_IAM_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {"Effect": "Allow", "Action": ["sts:GetCallerIdentity"], "Resource": "*"},
+        {"Effect": "Allow", "Action": ["organizations:DescribeOrganization", "organizations:ListRoots", "organizations:EnablePolicyType", "organizations:CreatePolicy", "organizations:UpdatePolicy", "organizations:AttachPolicy", "organizations:DetachPolicy", "organizations:DeletePolicy", "organizations:ListPolicies"], "Resource": "*"}
+    ]
+}
+
+AI_OPTOUT_POLICY_DOC = {
+    "services": {
+        "@@operators_allowed_for_child_policies": ["@@none"],
+        "default": {
+            "@@operators_allowed_for_child_policies": ["@@none"],
+            "opt_out_policy": {
+                "@@operators_allowed_for_child_policies": ["@@none"],
+                "@@assign": "optOut"
+            }
+        }
+    }
+}
+
+def verify_account_lock(sts_client, org_client):
+    caller = sts_client.get_caller_identity()
+    org = org_client.describe_organization()["Organization"]
+    if org["MasterAccountId"] != caller["Account"]:
+        raise RuntimeError("Execution blocked: Must run from Management Account.")
+    if EXPECTED_ORG_ID != "o-example12345" and org["Id"] != EXPECTED_ORG_ID:
+        raise RuntimeError("Organization ID mismatch.")
+    return org
+
+def validate_ai_optout_syntax(policy_doc):
+    val = policy_doc["services"]["default"]["opt_out_policy"]["@@assign"]
+    if val not in ("optOut", "optIn"):
+        raise ValueError("Case-sensitive opt_out_policy must be strictly 'optOut' or 'optIn'.")
+    content = json.dumps(policy_doc, separators=(",", ":"))
+    if len(content) > MAX_POLICY_CHARS:
+        raise ValueError(f"AI Opt-Out policy exceeds {MAX_POLICY_CHARS} character limit.")
+    return content
+
+def deploy_ai_optout_guard(org_client):
+    content = validate_ai_optout_syntax(AI_OPTOUT_POLICY_DOC)
+    root_info = org_client.list_roots()["Roots"][0]
+    root_id = root_info["Id"]
+    enabled = [p["Type"] for p in root_info.get("PolicyTypes", []) if p["Status"] == "ENABLED"]
+    if "AISERVICES_OPT_OUT_POLICY" not in enabled:
+        org_client.enable_policy_type(RootId=root_id, PolicyType="AISERVICES_OPT_OUT_POLICY")
+    paginator = org_client.get_paginator("list_policies")
+    policy_id = None
+    for page in paginator.paginate(Filter="AISERVICES_OPT_OUT_POLICY"):
+        for pol in page["Policies"]:
+            if pol["Name"] == POLICY_NAME:
+                policy_id = pol["Id"]
+                break
+    if not policy_id:
+        resp = org_client.create_policy(
+            Content=content,
+            Description="Enforces global AI services optOut and purges historical training data.",
+            Name=POLICY_NAME,
+            Type="AISERVICES_OPT_OUT_POLICY"
+        )
+        policy_id = resp["Policy"]["PolicySummary"]["Id"]
+        CREATED_RESOURCES["policy_id"] = policy_id
+    else:
+        org_client.update_policy(PolicyId=policy_id, Content=content)
+    try:
+        org_client.attach_policy(PolicyId=policy_id, TargetId=root_id)
+        CREATED_RESOURCES["attached_root"] = root_id
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "DuplicatePolicyAttachmentException":
+            raise
+    return {"root_id": root_id, "policy_id": policy_id, "char_count": len(content)}
+
+def cleanup_resources(org_client):
+    if "attached_root" in CREATED_RESOURCES and "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.detach_policy(PolicyId=CREATED_RESOURCES["policy_id"], TargetId=CREATED_RESOURCES["attached_root"])
+        except ClientError:
+            pass
+    if "policy_id" in CREATED_RESOURCES:
+        try:
+            org_client.delete_policy(PolicyId=CREATED_RESOURCES["policy_id"])
+        except ClientError:
+            pass
+
+def main():
+    sts = boto3.client("sts", region_name=REGION)
+    orgs = boto3.client("organizations", region_name=REGION)
+    verify_account_lock(sts, orgs)
+    res = deploy_ai_optout_guard(orgs)
+    print(json.dumps({"status": "ENFORCED", "ai_optout": res}))
+
+if __name__ == "__main__":
+    main()

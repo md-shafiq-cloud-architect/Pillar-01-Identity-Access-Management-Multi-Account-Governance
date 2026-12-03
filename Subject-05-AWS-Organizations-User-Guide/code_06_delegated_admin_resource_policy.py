@@ -1,0 +1,93 @@
+# Topic: Code 06 Delegated Admin Resource Policy
+# Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_06_delegated_admin_resource_policy.py
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+import json
+import os
+import boto3
+from botocore.exceptions import ClientError
+
+REGION = "us-east-1"
+EXPECTED_ORG_ID = os.environ.get("AWS_ORG_ID", "o-example12345")
+SECURITY_ADMIN_ACCOUNT_ID = os.environ.get("SECURITY_ADMIN_ACCOUNT_ID", "222233334444")
+MAX_DELEGATION_CHARS = 40000
+CREATED_RESOURCES = {}
+
+LEAST_PRIVILEGE_IAM_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [
+        {"Effect": "Allow", "Action": ["sts:GetCallerIdentity"], "Resource": "*"},
+        {"Effect": "Allow", "Action": ["organizations:DescribeOrganization", "organizations:PutResourcePolicy", "organizations:DescribeResourcePolicy", "organizations:DeleteResourcePolicy"], "Resource": "*"}
+    ]
+}
+
+def build_delegation_policy(org_id, delegated_account_id):
+    return {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Sid": "DelegateSecurityPolicyManagementNoNotAction",
+                "Effect": "Allow",
+                "Principal": {"AWS": f"arn:aws:iam::{delegated_account_id}:root"},
+                "Action": [
+                    "organizations:DescribeOrganization",
+                    "organizations:ListRoots",
+                    "organizations:ListOrganizationalUnitsForParent",
+                    "organizations:ListAccounts",
+                    "organizations:CreatePolicy",
+                    "organizations:UpdatePolicy",
+                    "organizations:DeletePolicy",
+                    "organizations:AttachPolicy",
+                    "organizations:DetachPolicy",
+                    "organizations:DescribePolicy",
+                    "organizations:ListPolicies"
+                ],
+                "Resource": [
+                    f"arn:aws:organizations::{delegated_account_id}:root/{org_id}/*",
+                    f"arn:aws:organizations::{delegated_account_id}:ou/{org_id}/*",
+                    f"arn:aws:organizations::{delegated_account_id}:policy/{org_id}/backup_policy/*",
+                    f"arn:aws:organizations::{delegated_account_id}:policy/{org_id}/tag_policy/*"
+                ],
+                "Condition": {
+                    "StringEquals": {"organizations:PolicyType": ["BACKUP_POLICY", "TAG_POLICY"]}
+                }
+            }
+        ]
+    }
+
+def verify_account_lock(sts_client, org_client):
+    caller = sts_client.get_caller_identity()
+    org = org_client.describe_organization()["Organization"]
+    if org["MasterAccountId"] != caller["Account"]:
+        raise RuntimeError("Execution blocked: Must run from Management Account.")
+    if EXPECTED_ORG_ID != "o-example12345" and org["Id"] != EXPECTED_ORG_ID:
+        raise RuntimeError("Organization ID mismatch.")
+    return org
+
+def validate_and_put_delegation_policy(org_client, org_id):
+    doc = build_delegation_policy(org_id, SECURITY_ADMIN_ACCOUNT_ID)
+    for stmt in doc["Statement"]:
+        if "NotAction" in stmt or "NotResource" in stmt:
+            raise ValueError("June 30, 2026 rule violation: NotAction and NotResource are forbidden.")
+    serialized = json.dumps(doc, separators=(",", ":"))
+    if len(serialized) > MAX_DELEGATION_CHARS:
+        raise ValueError(f"Delegation policy exceeds {MAX_DELEGATION_CHARS} character limit.")
+    resp = org_client.put_resource_policy(Content=serialized)
+    CREATED_RESOURCES["delegation_policy_active"] = True
+    return {"policy_arn": resp["ResourcePolicy"]["ResourcePolicySummary"]["Arn"], "bytes": len(serialized)}
+
+def cleanup_resources(org_client):
+    if CREATED_RESOURCES.get("delegation_policy_active"):
+        try:
+            org_client.delete_resource_policy()
+        except ClientError:
+            pass
+
+def main():
+    sts = boto3.client("sts", region_name=REGION)
+    orgs = boto3.client("organizations", region_name=REGION)
+    org = verify_account_lock(sts, orgs)
+    res = validate_and_put_delegation_policy(orgs, org["Id"])
+    print(json.dumps({"status": "DELEGATED", "details": res}))
+
+if __name__ == "__main__":
+    main()
