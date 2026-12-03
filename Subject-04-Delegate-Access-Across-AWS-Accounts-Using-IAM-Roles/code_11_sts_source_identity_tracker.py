@@ -1,0 +1,87 @@
+# Topic: STS SourceIdentity Chain Tracker
+# Keywords/Synonyms: SourceIdentity, RoleChaining, CloudTrail, AuditAttribution
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+import json
+import boto3
+from botocore.exceptions import ClientError
+
+OWNER = "MD SHAFIQUL ISLAM SHRABAN"
+HOP1_ROLE_NAME = "SourceIdentityHop1Role"
+HOP2_ROLE_NAME = "SourceIdentityHop2CriticalRole"
+APPROVED_SOURCE_IDENTITY = "shafiq.lead@corp.local"
+REGION = "us-east-1"
+
+def verify_account_lock(sts_client):
+    try:
+        identity = sts_client.get_caller_identity()
+        print(f"[LOCK VERIFIED] SourceIdentity Account: {identity['Account']}")
+        return identity["Account"]
+    except ClientError as exc:
+        raise RuntimeError(f"Account check failed: {exc}") from exc
+
+def build_hop1_trust(acct_id):
+    root_arn = "arn:aws:iam::" + acct_id + ":root"
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": root_arn},
+            "Action": ["sts:AssumeRole", "sts:SetSourceIdentity"],
+            "Condition": {"StringEquals": {"sts:SourceIdentity": APPROVED_SOURCE_IDENTITY}}
+        }]
+    })
+
+def build_hop2_chained_trust(acct_id):
+    hop1_arn = "arn:aws:iam::" + acct_id + ":role/" + HOP1_ROLE_NAME
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": hop1_arn},
+            "Action": "sts:AssumeRole",
+            "Condition": {"StringEquals": {"aws:SourceIdentity": APPROVED_SOURCE_IDENTITY}}
+        }]
+    })
+
+def deploy_source_identity_chain(iam_client, acct_id):
+    for r_name, trust_doc in [(HOP1_ROLE_NAME, build_hop1_trust(acct_id)), (HOP2_ROLE_NAME, build_hop2_chained_trust(acct_id))]:
+        try:
+            iam_client.get_role(RoleName=r_name)
+            iam_client.update_assume_role_policy(RoleName=r_name, PolicyDocument=trust_doc)
+            print(f"[IDEMPOTENT] Updated SourceIdentity lock on: {r_name}")
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "NoSuchEntity":
+                iam_client.create_role(RoleName=r_name, AssumeRolePolicyDocument=trust_doc, MaxSessionDuration=3600)
+                iam_client.get_waiter("role_exists").wait(RoleName=r_name)
+                print(f"[CREATED] Immutable SourceIdentity role: {r_name}")
+            else:
+                raise
+    return "arn:aws:iam::" + acct_id + ":role/" + HOP1_ROLE_NAME
+
+def assume_with_immutable_identity(sts_client, role_arn):
+    try:
+        resp = sts_client.assume_role(
+            RoleArn=role_arn,
+            RoleSessionName="AuditTrackedSession01",
+            SourceIdentity=APPROVED_SOURCE_IDENTITY,
+            DurationSeconds=3600
+        )
+        print(f"[CHAIN READY] Session stamped with SourceIdentity: {resp.get('SourceIdentity')}")
+        return resp["Credentials"]
+    except ClientError as exc:
+        print(f"[SOURCE_ID ERROR] {exc.response['Error']['Message']}")
+        raise
+
+def cleanup_resources(iam_client):
+    for r_name in (HOP2_ROLE_NAME, HOP1_ROLE_NAME):
+        try:
+            iam_client.delete_role(RoleName=r_name)
+            print(f"[CLEANUP] Removed role: {r_name}")
+        except ClientError as exc:
+            print(f"[CLEANUP SKIP] {r_name}: {exc.response['Error']['Code']}")
+
+if __name__ == "__main__":
+    sts = boto3.client("sts", region_name=REGION)
+    iam = boto3.client("iam", region_name=REGION)
+    acct = verify_account_lock(sts)
+    deploy_source_identity_chain(iam, acct)

@@ -1,0 +1,81 @@
+# Topic: Cross-Account S3 Role Delegation
+# Keywords/Synonyms: AssumeRole, CrossAccount, S3, LeastPrivilege, SecureTransport
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+import json
+import boto3
+from botocore.exceptions import ClientError
+
+OWNER = "MD SHAFIQUL ISLAM SHRABAN"
+TRUSTED_ACCOUNT_ID = "111111111111"
+BUCKET_NAME = "amzn-s3-demo-bucket-shared-container"
+ROLE_NAME = "UpdateDataCrossAccountRole"
+POLICY_NAME = "ReadWriteAppBucketLeastPriv"
+REGION = "us-east-1"
+
+def verify_account_lock(sts_client):
+    try:
+        identity = sts_client.get_caller_identity()
+        print(f"[LOCK VERIFIED] Active Account: {identity['Account']}")
+        return identity["Account"]
+    except ClientError as exc:
+        raise RuntimeError(f"Account lock failed: {exc}") from exc
+
+def build_trust_policy(trusted_acct):
+    svc_principal = "arn:aws:iam::" + trusted_acct + ":root"
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": svc_principal},
+            "Action": "sts:AssumeRole",
+            "Condition": {"Bool": {"aws:SecureTransport": "true"}}
+        }]
+    })
+
+def build_s3_least_priv_policy(bucket):
+    bucket_arn = "arn:aws:s3:::" + bucket
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [
+            {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": [bucket_arn]},
+            {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": [bucket_arn + "/*"]}
+        ]
+    })
+
+def deploy_cross_account_role(iam_client, acct_id):
+    role_arn = "arn:aws:iam::" + acct_id + ":role/" + ROLE_NAME
+    policy_arn = "arn:aws:iam::" + acct_id + ":policy/" + POLICY_NAME
+    try:
+        iam_client.get_role(RoleName=ROLE_NAME)
+        print(f"[IDEMPOTENT] Role exists: {ROLE_NAME}")
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_role(RoleName=ROLE_NAME, AssumeRolePolicyDocument=build_trust_policy(TRUSTED_ACCOUNT_ID), MaxSessionDuration=3600)
+            iam_client.get_waiter("role_exists").wait(RoleName=ROLE_NAME)
+            print(f"[CREATED] Cross-account role: {role_arn}")
+        else:
+            raise
+    try:
+        iam_client.get_policy(PolicyArn=policy_arn)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_policy(PolicyName=POLICY_NAME, PolicyDocument=build_s3_least_priv_policy(BUCKET_NAME))
+            iam_client.get_waiter("policy_exists").wait(PolicyArn=policy_arn)
+    iam_client.attach_role_policy(RoleName=ROLE_NAME, PolicyArn=policy_arn)
+    print(f"[ATTACHED] Policy {POLICY_NAME} -> {ROLE_NAME}")
+    return role_arn, policy_arn
+
+def cleanup_resources(iam_client, policy_arn):
+    try:
+        iam_client.detach_role_policy(RoleName=ROLE_NAME, PolicyArn=policy_arn)
+        iam_client.delete_policy(PolicyArn=policy_arn)
+        iam_client.delete_role(RoleName=ROLE_NAME)
+        print("[CLEANUP] Reversed and removed cross-account role & policy.")
+    except ClientError as exc:
+        print(f"[CLEANUP SKIP] {exc.response['Error']['Code']}")
+
+if __name__ == "__main__":
+    sts = boto3.client("sts", region_name=REGION)
+    iam = boto3.client("iam", region_name=REGION)
+    current_acct = verify_account_lock(sts)
+    deploy_cross_account_role(iam, current_acct)

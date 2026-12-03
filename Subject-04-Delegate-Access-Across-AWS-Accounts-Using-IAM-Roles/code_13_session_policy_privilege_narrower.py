@@ -1,0 +1,93 @@
+# Topic: Session Policy Privilege Narrower
+# Keywords/Synonyms: SessionPolicy, PolicyIntersection, PrivilegeNarrowing, STS
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+import json
+import boto3
+from botocore.exceptions import ClientError
+
+OWNER = "MD SHAFIQUL ISLAM SHRABAN"
+BASE_ROLE_NAME = "BroadS3StorageRole"
+BROAD_POLICY_NAME = "BroadS3ReadWriteDeletePolicy"
+BUCKET_NAME = "amzn-s3-demo-session-narrow-bucket"
+REGION = "us-east-1"
+
+def verify_account_lock(sts_client):
+    try:
+        identity = sts_client.get_caller_identity()
+        print(f"[LOCK VERIFIED] Session Narrower Account: {identity['Account']}")
+        return identity["Account"]
+    except ClientError as exc:
+        raise RuntimeError(f"Account check failed: {exc}") from exc
+
+def build_broad_s3_policy(bucket):
+    b_arn = "arn:aws:s3:::" + bucket
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Action": ["s3:ListBucket", "s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+            "Resource": [b_arn, b_arn + "/*"]
+        }]
+    })
+
+def build_narrow_session_policy(bucket):
+    b_arn = "arn:aws:s3:::" + bucket
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Action": ["s3:ListBucket", "s3:GetObject"],
+            "Resource": [b_arn, b_arn + "/*"]
+        }]
+    })
+
+def deploy_base_role(iam_client, acct_id):
+    root_arn = "arn:aws:iam::" + acct_id + ":root"
+    trust_doc = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{"Effect": "Allow", "Principal": {"AWS": root_arn}, "Action": "sts:AssumeRole"}]
+    })
+    policy_arn = "arn:aws:iam::" + acct_id + ":policy/" + BROAD_POLICY_NAME
+    try:
+        iam_client.get_role(RoleName=BASE_ROLE_NAME)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_role(RoleName=BASE_ROLE_NAME, AssumeRolePolicyDocument=trust_doc)
+            iam_client.get_waiter("role_exists").wait(RoleName=BASE_ROLE_NAME)
+    try:
+        iam_client.get_policy(PolicyArn=policy_arn)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_policy(PolicyName=BROAD_POLICY_NAME, PolicyDocument=build_broad_s3_policy(BUCKET_NAME))
+            iam_client.get_waiter("policy_exists").wait(PolicyArn=policy_arn)
+    iam_client.attach_role_policy(RoleName=BASE_ROLE_NAME, PolicyArn=policy_arn)
+    return "arn:aws:iam::" + acct_id + ":role/" + BASE_ROLE_NAME, policy_arn
+
+def assume_with_narrowed_intersection(sts_client, role_arn):
+    try:
+        resp = sts_client.assume_role(
+            RoleArn=role_arn,
+            RoleSessionName="ReadOnlyIntersectionSession",
+            Policy=build_narrow_session_policy(BUCKET_NAME),
+            DurationSeconds=900
+        )
+        print(f"[NARROWED] Session narrowed to read-only; packed size: {resp.get('PackedPolicySize')}%")
+        return resp["Credentials"]
+    except ClientError as exc:
+        print(f"[SESSION POLICY ERROR] {exc.response['Error']['Message']}")
+        raise
+
+def cleanup_resources(iam_client, policy_arn):
+    try:
+        iam_client.detach_role_policy(RoleName=BASE_ROLE_NAME, PolicyArn=policy_arn)
+        iam_client.delete_policy(PolicyArn=policy_arn)
+        iam_client.delete_role(RoleName=BASE_ROLE_NAME)
+        print("[CLEANUP] Base role & broad policy removed.")
+    except ClientError as exc:
+        print(f"[CLEANUP SKIP] {exc.response['Error']['Code']}")
+
+if __name__ == "__main__":
+    sts = boto3.client("sts", region_name=REGION)
+    iam = boto3.client("iam", region_name=REGION)
+    acct = verify_account_lock(sts)
+    deploy_base_role(iam, acct)

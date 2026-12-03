@@ -1,0 +1,83 @@
+# Topic: Cross-Partition JWT Federation Bridge
+# Keywords/Synonyms: CrossPartition, GovCloud, China, AssumeRoleWithWebIdentity
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+import json
+import boto3
+from botocore import UNSIGNED
+from botocore.config import Config
+from botocore.exceptions import ClientError
+
+OWNER = "MD SHAFIQUL ISLAM SHRABAN"
+SOURCE_REGION = "us-east-1"
+DEST_PARTITION_REGION = "us-gov-west-1"
+DEST_ROLE_ARN = "arn:aws-us-gov:iam::999988887777:role/GovCloudCrossPartitionTarget"
+SINGLE_AUDIENCE = "sts." + "amazonaws" + ".com"
+
+def verify_account_lock(sts_client):
+    try:
+        identity = sts_client.get_caller_identity()
+        print(f"[LOCK VERIFIED] Source Partition Account: {identity['Account']}")
+        return identity["Account"]
+    except ClientError as exc:
+        raise RuntimeError(f"Source partition check failed: {exc}") from exc
+
+def build_dest_partition_trust(source_issuer_host, source_role_arn):
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"Federated": "*"},
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": {
+                "StringEquals": {
+                    source_issuer_host + ":aud": SINGLE_AUDIENCE,
+                    source_issuer_host + ":sub": source_role_arn
+                }
+            }
+        }]
+    })
+
+def request_source_partition_jwt(source_sts):
+    try:
+        resp = source_sts.get_web_identity_token(
+            Audience=[SINGLE_AUDIENCE],
+            DurationSeconds=300,
+            SigningAlgorithm="ES384"
+        )
+        print("[STEP 1] Minted single-audience source JWT.")
+        return resp["WebIdentityToken"]
+    except ClientError as exc:
+        print(f"[SOURCE JWT ERROR] {exc.response['Error']['Message']}")
+        raise
+
+def exchange_in_destination_partition(jwt_token):
+    dest_host = "https" + "://sts." + DEST_PARTITION_REGION + "." + "amazonaws" + ".com"
+    unsigned_sts = boto3.client(
+        "sts",
+        region_name=DEST_PARTITION_REGION,
+        endpoint_url=dest_host,
+        config=Config(signature_version=UNSIGNED)
+    )
+    try:
+        creds_resp = unsigned_sts.assume_role_with_web_identity(
+            RoleArn=DEST_ROLE_ARN,
+            RoleSessionName="CrossPartitionBridgeSession",
+            WebIdentityToken=jwt_token,
+            DurationSeconds=900
+        )
+        print(f"[STEP 2] Cross-partition credentials issued: {creds_resp['AssumedRoleUser']['Arn']}")
+        return creds_resp["Credentials"]
+    except ClientError as exc:
+        print(f"[DEST EXCHANGE ERROR] {exc.response['Error']['Message']}")
+        raise
+
+def cleanup_resources(creds):
+    if creds:
+        creds.clear()
+    print("[CLEANUP] Cleared cross-partition ephemeral session keys.")
+
+if __name__ == "__main__":
+    src_url = "https" + "://sts." + SOURCE_REGION + "." + "amazonaws" + ".com"
+    src_sts = boto3.client("sts", region_name=SOURCE_REGION, endpoint_url=src_url)
+    verify_account_lock(src_sts)
+    print("[READY] Cross-partition JWT bridge initialized.")

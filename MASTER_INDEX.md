@@ -48,3 +48,30 @@
 | Code ID | File Link | Topic | Search Keywords |
 | :--- | :--- | :--- | :--- |
 
+
+## Subject-04: Delegate Access Across AWS Accounts Using IAM Roles
+
+| Code File | Topic | Search Keywords |
+| :--- | :--- | :--- |
+| [`code_01_cross_account_s3_role_delegation.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_01_cross_account_s3_role_delegation.py) | Cross-Account S3 Role Delegation | AssumeRole, CrossAccount, S3, LeastPrivilege, SecureTransport |
+| [`code_02_external_id_confused_deputy_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_02_external_id_confused_deputy_guard.py) | ExternalId Confused Deputy Guard | ExternalId, ConfusedDeputy, ThirdPartyAudit, AssumeRole |
+| [`code_03_mfa_enforced_assume_role_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_03_mfa_enforced_assume_role_guard.py) | MFA Enforced AssumeRole Guard | MFA, MultiFactorAuthPresent, MultiFactorAuthAge, EC2 |
+| [`code_04_centralized_member_root_lockdown.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_04_centralized_member_root_lockdown.py) | Centralized Member Root Lockdown | Organizations, CentralizedRoot, DelegatedAdmin, RootLockdown |
+| [`code_05_assume_root_emergency_unlock.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_05_assume_root_emergency_unlock.py) | AssumeRoot Emergency S3 Unlock | AssumeRoot, S3UnlockBucketPolicy, RegionalSTS, RootSession |
+| [`code_06_abac_tag_based_secret_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_06_abac_tag_based_secret_guard.py) | ABAC Tag-Based Secret Guard | ABAC, PrincipalTag, ResourceTag, SecretsManager, TagLock |
+| [`code_07_saml_idp_assertion_encryptor.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_07_saml_idp_assertion_encryptor.py) | SAML 2.0 IdP & Regional Role Guard | SAML, Federation, AssumeRoleWithSAML, RegionalEndpoint |
+| [`code_08_github_oidc_sub_claim_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_08_github_oidc_sub_claim_guard.py) | GitHub Actions OIDC Sub Claim Guard | OIDC, GitHubActions, WebIdentity, SubClaim, CICD |
+| [`code_09_outbound_jwt_federation_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_09_outbound_jwt_federation_guard.py) | Outbound Web Identity JWT Guard | GetWebIdentityToken, OutboundFederation, JWT, ES384, ZeroSecret |
+| [`code_10_cross_partition_federation_bridge.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_10_cross_partition_federation_bridge.py) | Cross-Partition JWT Federation Bridge | CrossPartition, GovCloud, China, AssumeRoleWithWebIdentity |
+| [`code_11_sts_source_identity_tracker.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_11_sts_source_identity_tracker.py) | STS SourceIdentity Chain Tracker | SourceIdentity, RoleChaining, CloudTrail, AuditAttribution |
+| [`code_12_transitive_session_tag_enforcer.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_12_transitive_session_tag_enforcer.py) | Transitive Session Tag Enforcer | TransitiveTagKeys, TagSession, RoleChaining, ABAC |
+| [`code_13_session_policy_privilege_narrower.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_13_session_policy_privilege_narrower.py) | Session Policy Privilege Narrower | SessionPolicy, PolicyIntersection, PrivilegeNarrowing, STS |
+| [`code_14_sts_active_session_revoker.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_14_sts_active_session_revoker.py) | STS Active Session Kill-Switch | AWSRevokeOlderSessions, TokenIssueTime, KillSwitch, Revoke |
+| [`code_15_ec2_instance_profile_passrole_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_15_ec2_instance_profile_passrole_guard.py) | EC2 Instance Profile & PassRole Guard | InstanceProfile, PassRole, PassedToService, IMDSv2, EC2 |
+| [`code_16_data_perimeter_identity_resource_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_16_data_perimeter_identity_resource_guard.py) | Org Data Perimeter Resource & Network SCP | DataPerimeter, SCP, ResourceOrgID, SourceVpc, Organizations |
+| [`code_17_permissions_boundary_delegation_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_17_permissions_boundary_delegation_guard.py) | Permissions Boundary Delegation Guard | PermissionsBoundary, DelegatedAdmin, PrivilegeEscalation |
+| [`code_18_fas_called_via_service_guard.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_18_fas_called_via_service_guard.py) | Forward Access Sessions (FAS) S3 Guard | CalledVia, ViaAWSService, ForwardAccessSessions, Athena, VPC |
+| [`code_19_access_analyzer_external_preview.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_19_access_analyzer_external_preview.py) | Access Analyzer External Access Preview | AccessAnalyzer, CreateAccessPreview, PublicAccess, S3Policy |
+| [`code_20_access_analyzer_custom_policy_gate.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_20_access_analyzer_custom_policy_gate.py) | Access Analyzer Zelkova Policy Gate | CheckNoNewAccess, CheckAccessNotGranted, ValidatePolicy, Zelkova |
+| [`code_21_cloudtrail_least_privilege_generator.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_21_cloudtrail_least_privilege_generator.py) | CloudTrail Least-Privilege Policy Generator | StartPolicyGeneration, GetGeneratedPolicy, CloudTrail, LeastPrivilege |
+| [`code_22_unused_credentials_rotator_reaper.py`](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/code_22_unused_credentials_rotator_reaper.py) | Unused Credentials & Stale Role Reaper | CredentialRotation, InactiveKeys, StaleRoles, AccessKeyLastUsed |

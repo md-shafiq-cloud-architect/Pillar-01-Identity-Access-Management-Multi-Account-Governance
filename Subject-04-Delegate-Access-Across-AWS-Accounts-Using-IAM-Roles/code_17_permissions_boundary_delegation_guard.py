@@ -1,0 +1,89 @@
+# Topic: Permissions Boundary Delegation Guard
+# Keywords/Synonyms: PermissionsBoundary, DelegatedAdmin, PrivilegeEscalation
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+import json
+import boto3
+from botocore.exceptions import ClientError
+
+OWNER = "MD SHAFIQUL ISLAM SHRABAN"
+DEVELOPER_BOUNDARY_NAME = "CompanyDeveloperMaxBoundary"
+SUB_ADMIN_ROLE_NAME = "DelegatedTeamLeadAdminRole"
+SUB_ADMIN_POLICY_NAME = "EnforceBoundaryOnUserCreationPolicy"
+REGION = "us-east-1"
+
+def verify_account_lock(sts_client):
+    try:
+        identity = sts_client.get_caller_identity()
+        print(f"[LOCK VERIFIED] Boundary Guard Account: {identity['Account']}")
+        return identity["Account"]
+    except ClientError as exc:
+        raise RuntimeError(f"Account verification failed: {exc}") from exc
+
+def build_developer_max_boundary():
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [
+            {"Sid": "AllowedWorkloadServices", "Effect": "Allow", "Action": ["s3:*", "ec2:Describe*", "logs:*"], "Resource": "*"},
+            {"Sid": "DenyIamPrivilegeEscalation", "Effect": "Deny", "Action": ["iam:CreateUser", "iam:AttachUserPolicy", "iam:DeleteUserPermissionsBoundary"], "Resource": "*"}
+        ]
+    })
+
+def build_sub_admin_delegation_policy(acct_id):
+    boundary_arn = "arn:aws:iam::" + acct_id + ":policy/" + DEVELOPER_BOUNDARY_NAME
+    user_scope = "arn:aws:iam::" + acct_id + ":user/team-dev/*"
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Sid": "RequireBoundaryOnCreateOrAttach",
+                "Effect": "Allow",
+                "Action": ["iam:CreateUser", "iam:PutUserPermissionsBoundary", "iam:AttachUserPolicy"],
+                "Resource": [user_scope],
+                "Condition": {"StringEquals": {"iam:PermissionsBoundary": boundary_arn}}
+            },
+            {
+                "Sid": "DenyBoundaryTampering",
+                "Effect": "Deny",
+                "Action": ["iam:DeletePolicy", "iam:CreatePolicyVersion", "iam:DeleteUserPermissionsBoundary"],
+                "Resource": [boundary_arn, user_scope]
+            }
+        ]
+    })
+
+def deploy_boundary_delegation_guard(iam_client, acct_id):
+    boundary_arn = "arn:aws:iam::" + acct_id + ":policy/" + DEVELOPER_BOUNDARY_NAME
+    sub_pol_arn = "arn:aws:iam::" + acct_id + ":policy/" + SUB_ADMIN_POLICY_NAME
+    root_arn = "arn:aws:iam::" + acct_id + ":root"
+    trust_doc = json.dumps({"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"AWS": root_arn}, "Action": "sts:AssumeRole"}]})
+    for p_name, p_arn, p_doc in [(DEVELOPER_BOUNDARY_NAME, boundary_arn, build_developer_max_boundary()), (SUB_ADMIN_POLICY_NAME, sub_pol_arn, build_sub_admin_delegation_policy(acct_id))]:
+        try:
+            iam_client.get_policy(PolicyArn=p_arn)
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] == "NoSuchEntity":
+                iam_client.create_policy(PolicyName=p_name, PolicyDocument=p_doc)
+                iam_client.get_waiter("policy_exists").wait(PolicyArn=p_arn)
+    try:
+        iam_client.get_role(RoleName=SUB_ADMIN_ROLE_NAME)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_role(RoleName=SUB_ADMIN_ROLE_NAME, AssumeRolePolicyDocument=trust_doc)
+            iam_client.get_waiter("role_exists").wait(RoleName=SUB_ADMIN_ROLE_NAME)
+    iam_client.attach_role_policy(RoleName=SUB_ADMIN_ROLE_NAME, PolicyArn=sub_pol_arn)
+    print(f"[ENFORCED] {SUB_ADMIN_ROLE_NAME} locked to {DEVELOPER_BOUNDARY_NAME}")
+    return boundary_arn, sub_pol_arn
+
+def cleanup_resources(iam_client, boundary_arn, sub_pol_arn):
+    try:
+        iam_client.detach_role_policy(RoleName=SUB_ADMIN_ROLE_NAME, PolicyArn=sub_pol_arn)
+        iam_client.delete_role(RoleName=SUB_ADMIN_ROLE_NAME)
+        iam_client.delete_policy(PolicyArn=sub_pol_arn)
+        iam_client.delete_policy(PolicyArn=boundary_arn)
+        print("[CLEANUP] Delegated boundary role & policies removed.")
+    except ClientError as exc:
+        print(f"[CLEANUP SKIP] {exc.response['Error']['Code']}")
+
+if __name__ == "__main__":
+    sts = boto3.client("sts", region_name=REGION)
+    iam = boto3.client("iam", region_name=REGION)
+    acct = verify_account_lock(sts)
+    deploy_boundary_delegation_guard(iam, acct)

@@ -1,0 +1,102 @@
+# Topic: ABAC Tag-Based Secret Guard
+# Keywords/Synonyms: ABAC, PrincipalTag, ResourceTag, SecretsManager, TagLock
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+import json
+import boto3
+from botocore.exceptions import ClientError
+
+OWNER = "MD SHAFIQUL ISLAM SHRABAN"
+ROLE_NAME = "AbacProjectTeamSecretRole"
+POLICY_NAME = "AbacSameProjectTeamSecretPolicy"
+PROJECT_TAG = "pegasus"
+TEAM_TAG = "engineering"
+REGION = "us-east-1"
+
+def verify_account_lock(sts_client):
+    try:
+        identity = sts_client.get_caller_identity()
+        print(f"[LOCK VERIFIED] ABAC Guard Account: {identity['Account']}")
+        return identity["Account"]
+    except ClientError as exc:
+        raise RuntimeError(f"Account verification failed: {exc}") from exc
+
+def build_abac_trust_policy(acct_id):
+    principal_arn = "arn:aws:iam::" + acct_id + ":root"
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": principal_arn},
+            "Action": "sts:AssumeRole",
+            "Condition": {
+                "StringEquals": {
+                    "aws:PrincipalTag/access-project": "${aws:ResourceTag/access-project}",
+                    "aws:PrincipalTag/access-team": "${aws:ResourceTag/access-team}"
+                }
+            }
+        }]
+    })
+
+def build_abac_secret_policy():
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Sid": "AllowMatchingProjectTeamSecrets",
+                "Effect": "Allow",
+                "Action": ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret", "secretsmanager:UpdateSecret"],
+                "Resource": "*",
+                "Condition": {
+                    "StringEquals": {
+                        "aws:ResourceTag/access-project": "${aws:PrincipalTag/access-project}",
+                        "aws:ResourceTag/access-team": "${aws:PrincipalTag/access-team}"
+                    }
+                }
+            },
+            {
+                "Sid": "DenyReservedAccessTagMutation",
+                "Effect": "Deny",
+                "Action": ["secretsmanager:TagResource", "secretsmanager:UntagResource"],
+                "Resource": "*",
+                "Condition": {"ForAnyValue:StringLike": {"aws:TagKeys": ["access-*"]}}
+            }
+        ]
+    })
+
+def deploy_abac_secret_guard(iam_client, acct_id):
+    policy_arn = "arn:aws:iam::" + acct_id + ":policy/" + POLICY_NAME
+    tags = [{"Key": "access-project", "Value": PROJECT_TAG}, {"Key": "access-team", "Value": TEAM_TAG}]
+    try:
+        iam_client.get_role(RoleName=ROLE_NAME)
+        iam_client.tag_role(RoleName=ROLE_NAME, Tags=tags)
+        print(f"[IDEMPOTENT] ABAC role tags verified: {ROLE_NAME}")
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_role(RoleName=ROLE_NAME, AssumeRolePolicyDocument=build_abac_trust_policy(acct_id), Tags=tags)
+            iam_client.get_waiter("role_exists").wait(RoleName=ROLE_NAME)
+            print(f"[CREATED] ABAC role: {ROLE_NAME}")
+        else:
+            raise
+    try:
+        iam_client.get_policy(PolicyArn=policy_arn)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_policy(PolicyName=POLICY_NAME, PolicyDocument=build_abac_secret_policy())
+            iam_client.get_waiter("policy_exists").wait(PolicyArn=policy_arn)
+    iam_client.attach_role_policy(RoleName=ROLE_NAME, PolicyArn=policy_arn)
+    return policy_arn
+
+def cleanup_resources(iam_client, policy_arn):
+    try:
+        iam_client.detach_role_policy(RoleName=ROLE_NAME, PolicyArn=policy_arn)
+        iam_client.delete_policy(PolicyArn=policy_arn)
+        iam_client.delete_role(RoleName=ROLE_NAME)
+        print("[CLEANUP] ABAC secret guard role & policy removed.")
+    except ClientError as exc:
+        print(f"[CLEANUP SKIP] {exc.response['Error']['Code']}")
+
+if __name__ == "__main__":
+    sts = boto3.client("sts", region_name=REGION)
+    iam = boto3.client("iam", region_name=REGION)
+    acct = verify_account_lock(sts)
+    deploy_abac_secret_guard(iam, acct)
