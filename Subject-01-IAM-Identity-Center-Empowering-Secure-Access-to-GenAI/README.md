@@ -106,3 +106,69 @@ Enforces single-use SHA-256 tracking on OIDC JWTs and calculates a proactive tok
 Removes all GenAI and Identity Center resources in dependency order—Q Business app and Q Developer profile first, then CloudFormation stacks with waiters, and optionally the Identity Center instance—behind a `CONFIRM_MASTER_TEARDOWN=true` guard. Trade-off: deleting the Identity Center instance automatically cascades and wipes all linked Trusted Token Issuers and custom OAuth apps.
 - **Async Q&A 1:** *Why delete Q Business and Q Developer before the Identity Center instance?* Removing dependent GenAI apps first prevents orphaned subscriptions and dependency lock errors.
 - **Async Q&A 2:** *What happens to custom OAuth apps when the IDC instance is deleted?* AWS automatically deletes all custom apps and Trusted Token Issuers tied to that instance.
+---
+
+## Part II: Production Control, Mutation & Kill-Switch Manual (code_01 to code_21)
+
+### `code_01_idc_account_instance_bootstrap.py` — Runtime & Teardown Control
+Configure `EXPECTED_ACCOUNT_ID` (12-digit AWS account ID), `AWS_REGION`, and `IDC_INSTANCE_NAME` before execution to lock directory creation to the target environment. Setting `AUTO_CLEANUP=true` triggers `cleanup_resources()`, deleting only newly created account instances while leaving pre-existing directories untouched.
+
+### `code_02_idc_api_otp_auth_hardening.py` — Runtime & Teardown Control
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_INSTANCE_ARN`, and `IDC_ENV_MODE` (`PRODUCTION` for strict FIDO2/TOTP enforcement or `LAB` for relaxed testing) prior to execution. Running with `AUTO_CLEANUP=true` calls `cleanup_resources()` to disable email OTP and revert authentication posture to the strict MFA baseline.
+
+### `code_03_identity_store_user_group_provision.py` — Runtime & Teardown Control
+Define `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDENTITY_STORE_ID`, `Q_GROUP_NAME` (default `Qusers`), and `Q_USER_EMAIL` to provision workforce directory identities idempotently. Setting `AUTO_CLEANUP=true` executes `cleanup_resources()` in reverse dependency order—removing group membership first, then the user, and finally the group.
+
+### `code_04_scim_inbound_provisioning_guard.py` — Runtime & Teardown Control
+Provide `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDENTITY_STORE_ID`, `SCIM_TOKEN_ISSUED_EPOCH`, and `SCIM_TOKEN_MAX_AGE_DAYS` (default `90`) to audit SCIM v2 sync status and token rotation compliance. Enabling `AUTO_CLEANUP=true` invokes `cleanup_resources()` to purge cached directory audit results and token timestamps from memory.
+
+### `code_05_saml_idp_metadata_trust_verifier.py` — Runtime & Teardown Control
+Supply `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDP_SOURCE_TYPE` (`EXTERNAL_SAML`), and `IDP_ISSUER_URI` to generate regional Service Provider ACS/Issuer endpoints and block incompatible Active Directory sources. Setting `AUTO_CLEANUP=true` runs `cleanup_resources()` to clear SAML metadata caches immediately after verification.
+
+### `code_06_q_developer_profile_bootstrap.py` — Runtime & Teardown Control
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_INSTANCE_ARN`, and `QDEV_PROFILE_NAME` before execution to register or verify the Amazon Q Developer profile inside IAM Identity Center. Running with `AUTO_CLEANUP=true` calls `cleanup_resources()` to delete newly registered profiles while leaving pre-existing profiles intact.
+
+### `code_07_q_developer_subscription_enforcer.py` — Runtime & Teardown Control
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `QDEV_APP_ARN`, and `Q_GROUP_ID` (`Qusers` group ID) to enforce active Pro seat assignments for developer IDEs. Enabling `AUTO_CLEANUP=true` triggers `cleanup_resources()` to revoke newly created group assignments via `delete_application_assignment`.
+
+### `code_08_q_developer_ide_session_policy.py` — Runtime & Teardown Control
+Provide `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `QDEV_APP_ARN`, `IDC_PORTAL_URL`, and `QDEV_MAX_SESSION_DAYS` (1 to 90) to validate OIDC device flow endpoints and IDE session duration compliance. Setting `AUTO_CLEANUP=true` invokes `cleanup_resources()` to reset session policy snapshots back to the 8-hour portal baseline.
+
+### `code_09_q_business_app_provisioner.py` — Runtime & Teardown Control
+Supply `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `QBUS_APP_NAME`, and `IDC_INSTANCE_ARN` to create an `AWS_IAM_IDC` Amazon Q Business application and poll until `ACTIVE`. Setting `AUTO_CLEANUP=true` executes `cleanup_resources()` to delete newly provisioned Q Business applications.
+
+### `code_10_q_business_web_experience_guard.py` — Runtime & Teardown Control
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `QBUS_APP_ID`, and `Q_GROUP_ID` to deploy the hosted Q Business Web Experience portal and attach a `Q_BUSINESS` group subscription. Enabling `AUTO_CLEANUP=true` runs `cleanup_resources()` in reverse order—deleting the subscription binding first and the web experience second.
+
+### `code_11_oidc_jwt_claims_inspector.py` — Runtime & Teardown Control
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `OIDC_AUTHORITY_URL`, `OIDC_CLIENT_ID`, and `JWT` to decode and verify incoming OIDC token claims and expiration before exchange. Running with `AUTO_CLEANUP=true` invokes `cleanup_resources()` to purge decoded JWT claims and sensitive token attributes from memory.
+
+### `code_12_idc_trusted_token_issuer_setup.py` — Runtime & Teardown Control
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_INSTANCE_ARN`, `TTI_NAME`, `OIDC_AUTHORITY_URL`, and `TTI_MAP_MODE` (`EMAIL` or `EXTERNAL_ID`) to register the external OIDC issuer in Identity Center. Setting `AUTO_CLEANUP=true` calls `cleanup_resources()` to delete newly registered Trusted Token Issuers.
+
+### `code_13_oauth_custom_managed_app_creator.py` — Runtime & Teardown Control
+Provide `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_INSTANCE_ARN`, `CUSTOM_OAUTH_APP_NAME`, `TTI_ARN`, and `OIDC_AUD_VALUE` to create the hidden customer-managed OAuth 2.0 application. Enabling `AUTO_CLEANUP=true` triggers `cleanup_resources()` to remove newly provisioned custom OAuth applications.
+
+### `code_14_bootstrap_iam_principal_restrictor.py` — Runtime & Teardown Control
+Supply `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_APPLICATION_ARN`, and `BOOTSTRAP_ROLE_ARN` to lock the custom application's `CreateTokenWithIAM` actor policy strictly to the backend bootstrap role. Setting `AUTO_CLEANUP=true` runs `cleanup_resources()` to swap the active principal with `QuarantineEmptyRole`, halting all token exchanges.
+
+### `code_15_trusted_identity_propagation_binder.py` — Runtime & Teardown Control
+Define `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_APPLICATION_ARN`, `TRUSTED_PROVIDER_ARN`, and `TIP_ACCESS_SCOPE` (`qbusiness:conversations:access`) to authorize downstream Trusted Identity Propagation. Running with `AUTO_CLEANUP=true` calls `cleanup_resources()` to delete the access scope binding immediately.
+
+### `code_16_tip_six_point_diagnostic_auditor.py` — Runtime & Teardown Control
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_INSTANCE_ARN`, `IDC_APPLICATION_ARN`, `OIDC_AUTHORITY_URL`, and `OIDC_AUD_VALUE` to run the read-only six-point Trusted Identity Propagation pre-flight check. Running with `AUTO_CLEANUP=true` triggers `cleanup_resources()` to purge the audit report dictionary from memory.
+
+### `code_17_sts_token_exchange_session_broker.py` — Runtime & Teardown Control
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `IDC_APPLICATION_ARN`, `IDENTITY_ROLE_ARN`, and `JWT` to mint short-lived identity-enhanced STS credentials via `CreateTokenWithIAM` and `AssumeRole`. Enabling `AUTO_CLEANUP=true` calls `cleanup_resources()` to wipe temporary credentials and identity context assertions from memory.
+
+### `code_18_q_business_chatsync_tip_client.py` — Runtime & Teardown Control
+Provide `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `QBUS_APP_ID`, and `Q_CHAT_PROMPT` under an active identity-enhanced session to query Amazon Q Business with user-level ACL enforcement. Setting `AUTO_CLEANUP=true` invokes `cleanup_resources()` to delete the generated conversation thread via `delete_conversation`.
+
+### `code_19_cdk_tip_role_pair_stack.py` — Runtime & Teardown Control
+Supply `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `BOOTSTRAP_ROLE_NAME`, `IDENTITY_ROLE_NAME`, and `IDC_APPLICATION_ARN` to provision the two-tier IAM role chain with `sts:SetContext` trust boundaries. Enabling `AUTO_CLEANUP=true` executes `cleanup_resources()` in reverse order—deleting `IdentityEnhancedRole` inline policies and role first, then `BootstrapRole`.
+
+### `code_20_oidc_token_refresh_timer_guard.py` — Runtime & Teardown Control
+Configure `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `JWT`, `STS_EXP_EPOCH`, and `REFRESH_LEAD_SECONDS` (default `60`) to block single-use JWT replay and schedule pre-expiry token refreshes. Running with `AUTO_CLEANUP=true` calls `cleanup_resources()` to clear the SHA-256 spent-token ledger and timer state.
+
+### `code_21_master_genai_idc_teardown.py` — Runtime & Teardown Control
+Set `EXPECTED_ACCOUNT_ID`, `AWS_REGION`, `QBUS_APP_ID`, `QDEV_APP_ARN`, `CDK_ASSETS_STACK`, `BASE_LAB_STACK`, and `IDC_INSTANCE_ARN` to execute full reverse-order teardown; the script defaults to `DRY_RUN_SAFE` unless `CONFIRM_MASTER_TEARDOWN=true` (and optionally `DELETE_IDC_INSTANCE=true`) is explicitly passed.
