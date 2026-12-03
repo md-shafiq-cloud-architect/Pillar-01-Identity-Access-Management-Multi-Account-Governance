@@ -113,3 +113,74 @@ Runs StartPolicyGeneration over 30 days of CloudTrail management events to synth
 Audits IAM users and roles idle for 90+ days, deactivating stale keys (Status="Inactive") while exempting EmergencyBreakGlassAdmin. Trade-off: annual batch jobs need explicit exemptions.
 * **Q1:** *Why deactivate keys before deleting them?* Deactivation is reversible if a legacy workload breaks.
 * **Q2:** *Why skip /aws-service-role/ roles?* Service-linked roles are managed by parent AWS services.
+
+
+---
+
+## Part II: Production Control, Mutation & Kill-Switch Manual (code_01 - code_22)
+
+### code_01_cross_account_s3_role_delegation.py
+Configure TRUSTED_ACCOUNT_ID, BUCKET_NAME, ROLE_NAME, and REGION at the top of the script before deploying the cross-account S3 role. For safe teardown, run cleanup_resources(iam, policy_arn) to detach the managed policy, delete the policy, and remove the IAM role in reverse order.
+
+### code_02_external_id_confused_deputy_guard.py
+Set VENDOR_ACCOUNT_ID and ROLE_NAME to generate a cryptographically random sts:ExternalId and bind it to the vendor trust policy. To rotate credentials or decommission the vendor, re-run deploy_external_id_guard(iam, acct) or call cleanup_resources(iam, policy_arn).
+
+### code_03_mfa_enforced_assume_role_guard.py
+Adjust MAX_MFA_AGE_SEC (default "900") and REGION to control how recently a user must authenticate with MFA before assuming MfaEnforcedPrivilegedRole. Execute cleanup_resources(iam, policy_arn) to detach the EC2 policy and delete the MFA-gated role.
+
+### code_04_centralized_member_root_lockdown.py
+Run this script from the AWS Organizations management account after setting SECURITY_DELEGATED_ADMIN_ID to your central security account ID. Call cleanup_resources(org, iam, admin_acct) to deregister the delegated administrator and disable centralized root sessions and credentials management.
+
+### code_05_assume_root_emergency_unlock.py
+Specify MEMBER_ACCOUNT_ID, LOCKED_BUCKET_NAME, and the target REGION to request a 15-minute sts:AssumeRoot session using S3UnlockBucketPolicy. Calling cleanup_resources(ephemeral_creds) immediately purges the temporary root session keys from memory.
+
+### code_06_abac_tag_based_secret_guard.py
+Set PROJECT_TAG, TEAM_TAG, and ROLE_NAME to match the access-project and access-team tags applied to your target secrets. Run cleanup_resources(iam, policy_arn) to detach the ABAC secret policy and remove the role cleanly.
+
+### code_07_saml_idp_assertion_encryptor.py
+Provide a valid UTF-8 (without BOM) SAML metadata XML string along with SAML_PROVIDER_NAME and REGION to register the identity provider and regional sign-in role. Call cleanup_resources(iam, saml_arn, policy_arn) to detach the policy and delete both the SAML role and provider.
+
+### code_08_github_oidc_sub_claim_guard.py
+Configure GITHUB_ORG, GITHUB_REPO, and ROLE_NAME so the trust policy locks sub claims strictly to refs/heads/main. Execute cleanup_resources(iam, oidc_arn, policy_arn) to revoke GitHub Actions access and delete the OIDC role, policy, and provider.
+
+### code_09_outbound_jwt_federation_guard.py
+Set ALLOWED_AUDIENCE and REGION to enable outbound web identity federation and cap sts:GetWebIdentityToken lifetimes at 300 seconds using ES384. Run cleanup_resources(iam, policy_arn) to delete the guard policy and disable outbound federation across the account.
+
+### code_10_cross_partition_federation_bridge.py
+Configure SOURCE_REGION, DEST_PARTITION_REGION, DEST_ROLE_ARN, and SINGLE_AUDIENCE to bridge isolated AWS partitions via single-audience JWT exchange. Call cleanup_resources(creds) immediately after execution to wipe cross-partition session credentials from memory.
+
+### code_11_sts_source_identity_tracker.py
+Set APPROVED_SOURCE_IDENTITY, HOP1_ROLE_NAME, and HOP2_ROLE_NAME to enforce immutable caller attribution across a two-hop role chain. Call cleanup_resources(iam) to remove both chained roles in reverse dependency order.
+
+### code_12_transitive_session_tag_enforcer.py
+Configure HOP1_ROLE, HOP2_ROLE, and required session tag keys (cost-center and project-id) to propagate ABAC tags across multi-hop role assumptions. Run cleanup_resources(iam) to delete the destination and gateway roles safely.
+
+### code_13_session_policy_privilege_narrower.py
+Set BASE_ROLE_NAME, BUCKET_NAME, and the inline read-only session policy document to restrict temporary credentials to the intersection of both policies. Execute cleanup_resources(iam, policy_arn) to detach the broad S3 policy and delete the base role.
+
+### code_14_sts_active_session_revoker.py
+Specify COMPROMISED_ROLE_NAME to inject an immediate AWSRevokeOlderSessions inline deny policy conditioned on the current UTC aws:TokenIssueTime. Once the incident is resolved, call cleanup_resources(iam, role_name) to remove the inline revocation policy.
+
+### code_15_ec2_instance_profile_passrole_guard.py
+Configure EC2_ROLE_NAME, INSTANCE_PROFILE_NAME, and PASSROLE_GUARD_POLICY to bind an EC2 workload role and restrict iam:PassRole strictly to ://amazonaws.com. Run cleanup_resources(iam, guard_arn) to remove the role from the profile and delete all created IAM resources.
+
+### code_16_data_perimeter_identity_resource_guard.py
+Set ORG_ID, TARGET_ROOT_OR_OU_ID, and EXPECTED_VPC_ID from your management account to enforce organization-wide Resource and Network Data Perimeters. Call cleanup_resources(org, policy_id) to detach and delete the Service Control Policy safely.
+
+### code_17_permissions_boundary_delegation_guard.py
+Configure DEVELOPER_BOUNDARY_NAME and SUB_ADMIN_ROLE_NAME so delegated team leads can create IAM users under /team-dev/* only when attaching the mandatory permissions boundary. Run cleanup_resources(iam, boundary_arn, sub_pol_arn) to remove the delegated role and both policies.
+
+### code_18_fas_called_via_service_guard.py
+Specify BUCKET_NAME and ALLOWED_VPC_ID to enforce VPC-only S3 access while permitting Forward Access Sessions originating from Amazon Athena. Execute cleanup_resources(s3, BUCKET_NAME) to delete the bucket policy and restore default access rules.
+
+### code_19_access_analyzer_external_preview.py
+Set ANALYZER_NAME, TEST_BUCKET_NAME, and REGION to validate proposed S3 bucket policies for public or cross-account exposure before deployment. Call cleanup_resources(aa, ANALYZER_NAME) to remove the external access analyzer when no longer needed.
+
+### code_20_access_analyzer_custom_policy_gate.py
+Pass your candidate and baseline IAM policy JSON documents into run_ci_cd_policy_gate() to enforce automated syntax, zero-new-access, and prohibited-action checks. This gate is completely stateless and requires zero infrastructure teardown.
+
+### code_21_cloudtrail_least_privilege_generator.py
+Configure TARGET_ROLE_NAME, CLOUDTRAIL_ARN, and ACCESS_ROLE_ARN to generate least-privilege IAM policies from 30 days of CloudTrail management logs. Call cleanup_resources(aa, job_id) if you need to cancel an in-progress policy generation job.
+
+### code_22_unused_credentials_rotator_reaper.py
+Set MAX_IDLE_DAYS (default 90) and PROTECTED_BREAKGLASS_USER before running the credential audit in dry_run=True mode, then switch dry_run=False to deactivate stale access keys safely. Because key deactivation is non-destructive, administrators can re-enable any deactivated key via iam.update_access_key(..., Status="Active") without infrastructure teardown.
