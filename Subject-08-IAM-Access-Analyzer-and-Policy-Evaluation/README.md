@@ -91,3 +91,59 @@ Enables Organizations centralized root management and deploys an SCP blocking me
 Validates SAML 2.0 `RoleSessionName`, `SourceIdentity`, and `DurationSeconds` while enforcing the 2-private-key limit and encryption rules. Trade-off: prohibits adding and removing private keys in a single `UpdateSAMLProvider` call.
 - **Async Q&A 1:** *Why does single-call key rotation fail?* AWS forbids adding and removing private keys in one `UpdateSAMLProvider` call.
 - **Async Q&A 2:** *Why `SourceIdentity` regex error?* Must be 2–256 allowed chars and cannot start with `aws:`.
+
+## Production Control, Mutation & Kill-Switch Manual
+
+### `code_01_request_context_parc_evaluator.py`
+Configure `AWS_REGION` and `EXPECTED_ACCOUNT_ID` before running `deploy_and_audit()` to enforce PARC condition simulation. Run `cleanup_resources()` or delete `PARCContextGuardPolicy` via IAM to tear down cleanly.
+
+### `code_02_same_account_union_policy_guard.py`
+Set `AWS_REGION`, `EXPECTED_ACCOUNT_ID`, and `AUDIT_BUCKET_NAME` before calling `ensure_audit_role()` and `evaluate_union_logic()`. Run `cleanup_resources()` to detach `UnionInlinePolicy` and delete `SameAccountUnionAuditRole`.
+
+### `code_03_cross_account_dual_approval_enforcer.py`
+Pass `TRUSTED_ACCOUNT_ID`, `TRUSTING_ACCOUNT_ID`, and `TARGET_BUCKET_NAME` into `run_enforcer()` for stateless dual-approval verification. Call `cleanup_resources()` to confirm zero persistent resources remain.
+
+### `code_04_explicit_deny_override_validator.py`
+Set `AWS_REGION` and `EXPECTED_ACCOUNT_ID` prior to executing `deploy_explicit_deny_policy()` and `validate_override_precedence()`. Run `cleanup_resources()` or delete `ExplicitDenyReportsGuard` in IAM to remove the deny guardrail.
+
+### `code_05_policy_troubleshooter_scp_boundary_guard.py`
+Configure `AWS_REGION`, `EXPECTED_ACCOUNT_ID`, and optional `SAMPLE_AUTH_ID` before running `ensure_scp_leak_protection()`. Execute `cleanup_resources()` or delete `BlockTroubleshooterPolicyLeakSCP` in AWS Organizations to lift the restriction.
+
+### `code_06_external_access_analyzer_deployer.py`
+Set `AWS_REGION` and `EXPECTED_ACCOUNT_ID` before running `ensure_service_linked_role()` and `deploy_external_analyzer()`. Execute `cleanup_resources()` or delete `CorpAccountExternalAnalyzer` in the regional IAM Access Analyzer console to tear down.
+
+### `code_07_internal_access_analyzer_guard.py`
+Configure `AWS_REGION` and `EXPECTED_ACCOUNT_ID` before calling `check_principal_quota_guard()` and `deploy_internal_analyzer()`. Run `cleanup_resources()` to delete `CorpInternalAccessAnalyzer` and stop per-resource internal analysis charges.
+
+### `code_08_unused_access_analyzer_enforcer.py`
+Set `AWS_REGION`, `EXPECTED_ACCOUNT_ID`, and `UNUSED_ACCESS_DAYS` (default `90`) prior to executing `deploy_unused_analyzer()`. Run `cleanup_resources()` to delete `CorpUnusedAccessAnalyzer` and halt per-entity billing.
+
+### `code_09_access_analyzer_delegated_admin.py`
+Provide `EXPECTED_ACCOUNT_ID` (Management Account) and `DELEGATED_ADMIN_ACCOUNT_ID` (Security Member Account) before running `register_delegated_admin()`. Execute `cleanup_resources()` or call `deregister_delegated_administrator` to revoke org-wide analyzer privileges immediately.
+
+### `code_10_access_analyzer_archive_rule_manager.py`
+Configure `AWS_REGION`, `ANALYZER_NAME`, and `TRUSTED_ORG_ACCOUNT` before running `enforce_archive_rule()`. Call `cleanup_resources()` or delete `ArchiveTrustedInternalS3Access` in that specific AWS region to restore active alerts.
+
+### `code_11_analyzer_error_findings_remediator.py`
+Set `AWS_REGION`, `EXPECTED_ACCOUNT_ID`, and optional `ANALYZER_ARN` before running `scan_error_findings()`. Call `cleanup_resources()` to verify read-only error scanning leaves zero persistent resources.
+
+### `code_12_analyzer_eventbridge_alert_router.py`
+Configure `AWS_REGION` and `EXPECTED_ACCOUNT_ID` before calling `setup_event_router()` to route findings to SNS. Run `cleanup_resources()` to remove the SNS target, delete `AccessAnalyzerSecurityFindingsRouter`, and delete `AccessAnalyzerAlertTopic`.
+
+### `code_13_analyzer_security_hub_cspm_sync.py`
+Set `AWS_REGION` and `EXPECTED_ACCOUNT_ID` prior to executing `ensure_security_hub_sync()` and `audit_asff_findings()`. Run `cleanup_resources()` or call `disable_import_findings_for_product` in Security Hub CSPM to halt ASFF ingestion.
+
+### `code_14_analyzer_cloudtrail_api_auditor.py`
+Provide `AWS_REGION`, `EXPECTED_ACCOUNT_ID`, and `CLOUDTRAIL_AUDIT_BUCKET` before running `ensure_management_trail()`. Execute `cleanup_resources()` to stop trail logging and delete `AccessAnalyzerManagementAuditTrail`.
+
+### `code_15_iam_policy_best_practice_validator.py`
+Configure `AWS_REGION` and `EXPECTED_ACCOUNT_ID` before running `run_policy_check()` to lint candidate JSON policies. Run `cleanup_resources()` to confirm stateless validation leaves zero resources behind.
+
+### `code_16_custom_policy_check_no_new_access.py`
+Set `AWS_REGION` and `EXPECTED_ACCOUNT_ID` before running `enforce_custom_policy_checks()` to gate policy revisions. Call `cleanup_resources()` to confirm stateless custom policy checks leave zero persistent resources.
+
+### `code_17_centralized_root_scp_protection.py`
+Configure `AWS_REGION` and `EXPECTED_ACCOUNT_ID` (Organizations Management Account) before calling `enforce_centralized_root_and_scp()`. Execute `cleanup_resources()` or delete `RestrictMemberRootUserActionsSCP` in AWS Organizations to lift root user action restrictions.
+
+### `code_18_saml_federation_provider_hardener.py`
+Set `AWS_REGION`, `EXPECTED_ACCOUNT_ID`, and `MAX_SESSION_SECONDS` before running `validate_saml_attributes()` and `audit_saml_provider()`. Execute `cleanup_resources()` or delete `CorpEnterpriseSAMLIdP` in IAM Identity Providers to sever SAML federation immediately.
