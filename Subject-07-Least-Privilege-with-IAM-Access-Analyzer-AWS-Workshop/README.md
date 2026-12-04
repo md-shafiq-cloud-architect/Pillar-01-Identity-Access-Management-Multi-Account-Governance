@@ -24,3 +24,28 @@
 20. `code_20_s3_mandatory_project_tag_bucket_policy.py`: Mandates a `Project` tag key on every `s3:PutObject` using `ForAllValues:StringNotEquals` on `s3:RequestObjectTagKeys`. Trade-off: untagged uploads fail immediately. Q&A: Never use `ForAllValues` in `Allow` statements because empty tag sets evaluate to true; works only on multi-valued keys.
 21. `code_21_s3_abac_existing_request_tag_guard.py`: Enforces ABAC isolation matching `s3:RequestObjectTag/Project` and `s3:ExistingObjectTag/Project` against `${aws:PrincipalTag/Project}`. Trade-off: untagged IAM sessions are denied all access. Q&A: `RequestObjectTag` guards uploads while `ExistingObjectTag` guards reads/deletes.
 22. `code_22_s3_mandatory_cost_center_null_guard.py`: Enforces non-empty `Cost-center` tags on uploads using the `Null` condition operator (`"true"` in Deny, `"false"` in Allow). Trade-off: missing cost-center metadata blocks writes. Q&A: Different condition keys in one block combine with `AND`, while multiple values for one key combine with `OR`.
+
+## Production Control & Teardown Manual (Part 1)
+
+1. `code_01_data_perimeter_trusted_identities_rcp.py`: Configure `EXPECTED_ACCOUNT_ID` and `ORG_ID` before running `enforce_trusted_identities_rcp()`. Detach the RCP from target OUs before calling `cleanup_resources(org, policy_id)`.
+2. `code_02_data_perimeter_trusted_resources_scp.py`: Set `EXPECTED_ACCOUNT_ID` and `ORG_ID` to deploy the resource perimeter SCP. Detach the policy from OUs before calling `cleanup_resources(org, policy_id)`.
+3. `code_03_data_perimeter_expected_networks_scp.py`: Set `CORPORATE_CIDR` and `APPROVED_VPCE` to lock network ingress. Detach the SCP prior to invoking `cleanup_resources(org, policy_id)`.
+4. `code_04_vpc_endpoint_strict_org_policy.py`: Provide static `ORG_ID`, `REGION`, and `VPC_ENDPOINT_ID`. Call `cleanup_resources(ec2)` to restore the default allow-all VPC endpoint policy.
+5. `code_05_lambda_vpc_enforcement_config_rule.py`: Set `REGION` and `RULE_NAME` in an account with an active Config recorder. Run `cleanup_resources(config)` to remove the managed rule.
+6. `code_06_iam_role_trust_external_id_guard.py`: Configure `TRUSTED_PARTNER_ACCOUNT`, `EXTERNAL_ID`, and `ROLE_NAME`. Run `cleanup_resources(iam)` to delete the hardened cross-account role.
+7. `code_07_external_resource_sharing_block_scp.py`: Set `ORG_ID` and `POLICY_NAME` to block external snapshot, AMI, and RAM sharing. Detach from OUs before calling `cleanup_resources(org, policy_id)`.
+8. `code_08_access_analyzer_basic_policy_validator.py`: Pass `REGION` and target JSON policy documents into `validate_iam_policy_syntax()`. This check is stateless and requires no cloud resource teardown.
+9. `code_09_access_analyzer_no_public_access_check.py`: Supply `REGION`, policy JSON, and `resourceType` to `verify_no_public_access()`. Stateless API validation leaves no persistent resources behind.
+10. `code_10_access_analyzer_denied_actions_check.py`: Maintain `PROHIBITED_ACTIONS` and pass candidate policies to `verify_access_not_granted()`. No cloud resources are provisioned during execution.
+11. `code_11_access_analyzer_no_new_access_diff.py`: Provide baseline and updated policy JSON strings to `check_for_privilege_escalation()`. Stateless diff checks require zero teardown steps.
+12. `code_12_cloudtrail_least_privilege_policy_gen.py`: Set `TARGET_ROLE_ARN`, `TRAIL_ARN`, and `SERVICE_ROLE_ARN` to generate least-privilege templates. Call `cleanup_resources(aa, job_id)` to cancel an in-flight generation job.
+13. `code_13_external_access_analyzer_findings_sync.py`: Configure `ANALYZER_NAME` and `REGION` to track and archive external findings. Invoke `cleanup_resources(aa)` to delete the account analyzer.
+14. `code_14_sqs_open_queue_auto_remediation.py`: Set `EXPECTED_ACCOUNT_ID`, `REGION`, and `QUEUE_NAME` to lock open SQS policies to account root. Run `cleanup_resources(sqs, queue_url)` to clear the custom queue policy.
+15. `code_15_eventbridge_sns_analyzer_alerts.py`: Configure `TOPIC_NAME`, `RULE_NAME`, and `ALERT_EMAIL`, then confirm the SNS subscription email. Call `cleanup_resources(sns, events, topic_arn)` to remove the rule and topic.
+16. `code_16_automated_policy_review_lambda_trigger.py`: Set `RULE_NAME` and `LAMBDA_NAME` to trigger policy diff checks on `CreatePolicyVersion`. Run `cleanup_resources(events, lam)` to remove the EventBridge rule and Lambda invoke permission.
+17. `code_17_iam_permissions_boundary_guard.py`: Set `BOUNDARY_NAME` and `TARGET_ROLE_NAME` to cap role permissions. Call `cleanup_resources(iam, boundary_arn)` to detach the boundary and delete the policy.
+18. `code_18_kms_key_policy_delegation_guard.py`: Configure `KEY_ALIAS` and `EXPECTED_ACCOUNT_ID` to enforce root delegation and TLS-only KMS access. Run `cleanup_resources(kms, key_id)` to delete the alias and schedule 7-day key deletion.
+19. `code_19_s3_prefix_least_privilege_policy.py`: Set `BUCKET_NAME` and `POLICY_NAME` to scope `s3:ListBucket` by `s3:prefix`. Detach the policy from roles before calling `cleanup_resources(iam, policy_arn)`.
+20. `code_20_s3_mandatory_project_tag_bucket_policy.py`: Set `BUCKET_NAME` and `REGION` to reject `s3:PutObject` calls lacking a `Project` tag key. Call `cleanup_resources(s3)` to remove the bucket policy.
+21. `code_21_s3_abac_existing_request_tag_guard.py`: Configure `BUCKET_NAME` and `POLICY_NAME` to enforce ABAC matching on `Project` tags. Detach from roles before running `cleanup_resources(iam, policy_arn)`.
+22. `code_22_s3_mandatory_cost_center_null_guard.py`: Set `BUCKET_NAME` and `EXPECTED_ACCOUNT_ID` to enforce non-null `Cost-center` tags on uploads. Run `cleanup_resources(s3)` to delete the bucket policy guard.
