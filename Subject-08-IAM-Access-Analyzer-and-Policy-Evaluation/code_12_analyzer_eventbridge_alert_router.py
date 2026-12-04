@@ -1,0 +1,66 @@
+# Topic: Analyzer EventBridge Alert Router
+# Keywords/Synonyms: EventBridge, aws.access-analyzer, Access Preview State Change, SNS Alerting, isDeleted
+# Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+import boto3, json, os
+from botocore.exceptions import ClientError
+
+REGION = os.getenv("AWS_REGION", "us-east-1")
+RULE_NAME = "AccessAnalyzerSecurityFindingsRouter"
+TOPIC_NAME = "AccessAnalyzerAlertTopic"
+events = boto3.client("events", region_name=REGION)
+sns = boto3.client("sns", region_name=REGION)
+sts = boto3.client("sts", region_name=REGION)
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Sid": "EventBridgeAnalyzerRouting",
+        "Effect": "Allow",
+        "Action": ["events:PutRule", "events:PutTargets", "events:RemoveTargets", "events:DeleteRule", "sns:CreateTopic", "sns:DeleteTopic"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    account_id = sts.get_caller_identity()["Account"]
+    if account_id != os.getenv("EXPECTED_ACCOUNT_ID", account_id):
+        raise RuntimeError("Account lock verification failed.")
+    return account_id
+
+def setup_event_router():
+    topic_arn = sns.create_topic(Name=TOPIC_NAME)["TopicArn"]
+    event_pattern = json.dumps({
+        "source": ["aws.access-analyzer"],
+        "detail-type": [
+            "Access Analyzer Finding",
+            "Internal Access Finding",
+            "Unused Access Finding for IAM entities",
+            "Access Preview State Change"
+        ]
+    })
+    events.put_rule(
+        Name=RULE_NAME,
+        EventPattern=event_pattern,
+        State="ENABLED",
+        Description="Routes Access Analyzer findings and preview changes to SNS"
+    )
+    events.put_targets(
+        Rule=RULE_NAME,
+        Targets=[{"Id": "SNSSecurityAlertTarget", "Arn": topic_arn}]
+    )
+    print(f"[SUCCESS] EventBridge rule {RULE_NAME} connected to {topic_arn}")
+
+def cleanup_resources():
+    account_id = verify_account_lock()
+    try:
+        events.remove_targets(Rule=RULE_NAME, Ids=["SNSSecurityAlertTarget"])
+        events.delete_rule(Name=RULE_NAME)
+        sns.delete_topic(TopicArn=f"arn:aws:sns:{REGION}:{account_id}:{TOPIC_NAME}")
+        print(f"[CLEANUP] Removed EventBridge rule {RULE_NAME} and SNS topic.")
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ResourceNotFoundException":
+            raise
+
+if __name__ == "__main__":
+    verify_account_lock()
+    setup_event_router()

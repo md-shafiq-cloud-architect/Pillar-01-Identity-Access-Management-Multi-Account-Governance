@@ -1,0 +1,58 @@
+# Topic: Analyzer Security Hub CSPM Sync
+# Keywords/Synonyms: Security Hub CSPM, ASFF, AWS Security Finding Format, EnableImportFindingsForProduct
+# Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+import boto3, json, os
+from botocore.exceptions import ClientError
+
+REGION = os.getenv("AWS_REGION", "us-east-1")
+PRODUCT_SUFFIX = ":product/aws/access-analyzer"
+sh = boto3.client("securityhub", region_name=REGION)
+sts = boto3.client("sts", region_name=REGION)
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Sid": "SecurityHubAnalyzerIntegration",
+        "Effect": "Allow",
+        "Action": ["securityhub:EnableImportFindingsForProduct", "securityhub:DisableImportFindingsForProduct", "securityhub:ListEnabledProductsForImport", "securityhub:GetFindings"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    account_id = sts.get_caller_identity()["Account"]
+    if account_id != os.getenv("EXPECTED_ACCOUNT_ID", account_id):
+        raise RuntimeError("Account lock verification failed.")
+    return account_id
+
+def ensure_security_hub_sync():
+    product_arn = f"arn:aws:securityhub:{REGION}:{PRODUCT_SUFFIX}"
+    paginator = sh.get_paginator("list_enabled_products_for_import")
+    for page in paginator.paginate():
+        if product_arn in page.get("ProductSubscriptions", []):
+            return product_arn
+    resp = sh.enable_import_findings_for_product(ProductArn=product_arn)
+    return resp["ProductSubscriptionArn"]
+
+def audit_asff_findings():
+    paginator = sh.get_paginator("get_findings")
+    filters = {"ProductName": [{"Value": "IAM Access Analyzer", "Comparison": "EQUALS"}], "RecordState": [{"Value": "ACTIVE", "Comparison": "EQUALS"}]}
+    count = 0
+    for page in paginator.paginate(Filters=filters):
+        count += len(page.get("Findings", []))
+    print(f"[SUCCESS] Active ASFF Findings in Security Hub CSPM: {count}")
+
+def cleanup_resources():
+    verify_account_lock()
+    sub_arn = f"arn:aws:securityhub:{REGION}:{sts.get_caller_identity()['Account']}:product-subscription/aws/access-analyzer"
+    try:
+        sh.disable_import_findings_for_product(ProductSubscriptionArn=sub_arn)
+        print(f"[CLEANUP] Disabled Security Hub import: {sub_arn}")
+    except ClientError as e:
+        if e.response["Error"]["Code"] not in ("ResourceNotFoundException", "InvalidInputException"):
+            raise
+
+if __name__ == "__main__":
+    verify_account_lock()
+    ensure_security_hub_sync()
+    audit_asff_findings()

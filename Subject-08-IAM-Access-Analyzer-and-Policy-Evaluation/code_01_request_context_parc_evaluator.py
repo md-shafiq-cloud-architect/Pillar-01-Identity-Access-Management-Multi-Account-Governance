@@ -1,0 +1,88 @@
+# Topic: Request Context & PARC Evaluator
+# Keywords/Synonyms: PARC, Request Context, aws:SourceIp, aws:MultiFactorAuthPresent, SimulateCustomPolicy
+# Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+import boto3, json, os
+from botocore.exceptions import ClientError
+
+REGION = os.getenv("AWS_REGION", "us-east-1")
+POLICY_NAME = "PARCContextGuardPolicy"
+iam = boto3.client("iam", region_name=REGION)
+sts = boto3.client("sts", region_name=REGION)
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Sid": "SimulatePARCContextOnly",
+        "Effect": "Allow",
+        "Action": ["iam:SimulateCustomPolicy", "iam:SimulatePrincipalPolicy", "iam:GetPolicy"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    identity = sts.get_caller_identity()
+    account_id = identity["Account"]
+    expected = os.getenv("EXPECTED_ACCOUNT_ID", account_id)
+    if account_id != expected:
+        raise RuntimeError(f"Account lock mismatch: {account_id}")
+    return account_id
+
+def build_parc_sample_policy():
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Sid": "EnforcePARCContextConditions",
+            "Effect": "Allow",
+            "Action": ["s3:GetObject", "dynamodb:GetItem"],
+            "Resource": ["arn:aws:s3:::corp-prod-data/*", "arn:aws:dynamodb:*:*:table/ProdTable"],
+            "Condition": {
+                "Bool": {"aws:MultiFactorAuthPresent": "true"},
+                "IpAddress": {"aws:SourceIp": "203.0.113.0/24"}
+            }
+        }]
+    })
+
+def evaluate_request_context(account_id):
+    policy_doc = build_parc_sample_policy()
+    context_entries = [
+        {"ContextKeyName": "aws:MultiFactorAuthPresent", "ContextKeyValues": ["true"], "ContextKeyType": "boolean"},
+        {"ContextKeyName": "aws:SourceIp", "ContextKeyValues": ["203.0.113.10"], "ContextKeyType": "ip"}
+    ]
+    paginator = iam.get_paginator("simulate_custom_policy")
+    results = []
+    for page in paginator.paginate(
+        PolicyInputList=[policy_doc],
+        ActionNames=["s3:GetObject", "dynamodb:GetItem"],
+        ResourceArns=["arn:aws:s3:::corp-prod-data/report.pdf"],
+        ContextEntries=context_entries
+    ):
+        for res in page.get("EvaluationResults", []):
+            results.append((res["EvalActionName"], res["EvalDecision"]))
+    return results
+
+def deploy_and_audit():
+    account_id = verify_account_lock()
+    policy_arn = f"arn:aws:iam::{account_id}:policy/{POLICY_NAME}"
+    try:
+        iam.get_policy(PolicyArn=policy_arn)
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "NoSuchEntity":
+            iam.create_policy(PolicyName=POLICY_NAME, PolicyDocument=json.dumps(LEAST_PRIVILEGE_POLICY))
+            iam.get_waiter("policy_exists").wait(PolicyArn=policy_arn)
+        else:
+            raise
+    decisions = evaluate_request_context(account_id)
+    print(f"[SUCCESS] PARC Evaluation Results: {decisions}")
+
+def cleanup_resources():
+    account_id = verify_account_lock()
+    policy_arn = f"arn:aws:iam::{account_id}:policy/{POLICY_NAME}"
+    try:
+        iam.delete_policy(PolicyArn=policy_arn)
+        print(f"[CLEANUP] Deleted policy {policy_arn}")
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "NoSuchEntity":
+            raise
+
+if __name__ == "__main__":
+    deploy_and_audit()

@@ -1,0 +1,59 @@
+# Topic: Analyzer Error Findings Remediator
+# Keywords/Synonyms: Error Findings, ACCESS_DENIED, INTERNAL_ERROR, PRINCIPAL_LIMIT_EXCEEDED, StartResourceScan
+# Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+import boto3, json, os
+from botocore.exceptions import ClientError
+
+REGION = os.getenv("AWS_REGION", "us-east-1")
+ANALYZER_ARN = os.getenv("ANALYZER_ARN", "")
+aa = boto3.client("accessanalyzer", region_name=REGION)
+sts = boto3.client("sts", region_name=REGION)
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Sid": "ErrorFindingsAuditorOnly",
+        "Effect": "Allow",
+        "Action": ["accessanalyzer:ListFindingsV2", "accessanalyzer:GetFindingV2", "accessanalyzer:StartResourceScan"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    account_id = sts.get_caller_identity()["Account"]
+    if account_id != os.getenv("EXPECTED_ACCOUNT_ID", account_id):
+        raise RuntimeError("Account lock mismatch.")
+    return account_id
+
+def resolve_analyzer_arn():
+    if ANALYZER_ARN:
+        return ANALYZER_ARN
+    paginator = aa.get_paginator("list_analyzers")
+    for page in paginator.paginate():
+        for item in page.get("analyzers", []):
+            return item["arn"]
+    raise RuntimeError("No active Access Analyzer found in region.")
+
+def scan_error_findings(analyzer_arn):
+    paginator = aa.get_paginator("list_findings_v2")
+    error_counts = {"ACCESS_DENIED": 0, "INTERNAL_ERROR": 0, "PRINCIPAL_LIMIT_EXCEEDED": 0, "PRINCIPAL_ERRORS_LIMIT_EXCEEDED": 0}
+    affected_resources = []
+    for page in paginator.paginate(analyzerArn=analyzer_arn, filter={"status": {"eq": ["ACTIVE"]}}):
+        for item in page.get("findings", []):
+            err = item.get("error")
+            if err in error_counts:
+                error_counts[err] += 1
+                affected_resources.append((item["resource"], err))
+    for resource_arn, err_code in affected_resources:
+        if err_code == "INTERNAL_ERROR":
+            aa.start_resource_scan(analyzerArn=analyzer_arn, resourceArn=resource_arn)
+    print(f"[SUCCESS] Error Findings Summary: {error_counts}")
+
+def cleanup_resources():
+    verify_account_lock()
+    print("[CLEANUP] Read-only error findings scan complete; no resources to delete.")
+
+if __name__ == "__main__":
+    verify_account_lock()
+    arn = resolve_analyzer_arn()
+    scan_error_findings(arn)

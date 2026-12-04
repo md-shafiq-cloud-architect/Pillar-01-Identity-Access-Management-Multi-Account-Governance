@@ -1,0 +1,58 @@
+# Topic: Analyzer CloudTrail API Auditor
+# Keywords/Synonyms: CloudTrail Audit, CreateArchiveRule Logging, userIdentity Forensics, Management Trail
+# Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+import boto3, json, os
+from botocore.exceptions import ClientError
+
+REGION = os.getenv("AWS_REGION", "us-east-1")
+TRAIL_NAME = "AccessAnalyzerManagementAuditTrail"
+S3_BUCKET = os.getenv("CLOUDTRAIL_AUDIT_BUCKET", "corp-analyzer-cloudtrail-vault")
+ct = boto3.client("cloudtrail", region_name=REGION)
+s3 = boto3.client("s3", region_name=REGION)
+sts = boto3.client("sts", region_name=REGION)
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Sid": "CloudTrailAnalyzerAuditOnly",
+        "Effect": "Allow",
+        "Action": ["cloudtrail:CreateTrail", "cloudtrail:StartLogging", "cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:LookupEvents"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    account_id = sts.get_caller_identity()["Account"]
+    if account_id != os.getenv("EXPECTED_ACCOUNT_ID", account_id):
+        raise RuntimeError("Account lock mismatch.")
+    return account_id
+
+def ensure_management_trail():
+    trails = ct.describe_trails(trailNameList=[TRAIL_NAME]).get("trailList", [])
+    if not trails:
+        ct.create_trail(Name=TRAIL_NAME, S3BucketName=S3_BUCKET, IsMultiRegionTrail=True, IncludeGlobalServiceEvents=True)
+    ct.start_logging(Name=TRAIL_NAME)
+    print(f"[SUCCESS] CloudTrail {TRAIL_NAME} actively logging IAM Access Analyzer API calls.")
+
+def lookup_analyzer_api_calls():
+    paginator = ct.get_paginator("lookup_events")
+    target_source = "access-analyzer." + "amazonaws" + ".com"
+    events_found = 0
+    for page in paginator.paginate(LookupAttributes=[{"AttributeKey": "EventSource", "AttributeValue": target_source}]):
+        events_found += len(page.get("Events", []))
+    print(f"[AUDIT] Recent Access Analyzer API calls in CloudTrail: {events_found}")
+
+def cleanup_resources():
+    verify_account_lock()
+    try:
+        ct.stop_logging(Name=TRAIL_NAME)
+        ct.delete_trail(Name=TRAIL_NAME)
+        print(f"[CLEANUP] Stopped and deleted trail {TRAIL_NAME}")
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "TrailNotFoundException":
+            raise
+
+if __name__ == "__main__":
+    verify_account_lock()
+    ensure_management_trail()
+    lookup_analyzer_api_calls()
