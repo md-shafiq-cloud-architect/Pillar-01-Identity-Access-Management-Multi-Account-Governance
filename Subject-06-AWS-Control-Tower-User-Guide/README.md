@@ -65,3 +65,71 @@ Parses EventBridge lifecycle events including retry-induced UpdateManagedAccount
 
 ### code_22_decommission_precheck_orphan_scanner.py
 Blocks DeleteLandingZone while BackupBaseline is active and scans post-decommission environments for leftover StackSets, guardrail SCPs, and EventBridge rules. Trade-off: clean teardown without regional conflicts.
+
+## Part 2: Production Control, Mutation & Kill-Switch Manual
+
+### code_01_ct_prelaunch_validator.py
+Configure AWS_ACCOUNT_ID before running run_prelaunch_guard(). Temporary /ct/prelaunch/audit-lock SSM parameter is deleted automatically inside cleanup_resources().
+
+### code_02_lz_v4_manifest_builder.py
+Set AWS_ACCOUNT_ID, LOG_ARCHIVE_ID, and AUDIT_ACCOUNT_ID, then set execute_launch=True in validate_and_stage_manifest() to trigger CreateLandingZone. Staged SSM keys are removed by cleanup_resources().
+
+### code_03_ct_kms_confused_deputy_guard.py
+Set AWS_ACCOUNT_ID and AWS_REGION, and pass dry_run=False to provision_ct_cmk() to create a hardened single-region symmetric KMS key. cleanup_resources() schedules key deletion with a 7-day waiting period.
+
+### code_04_ct_service_roles_guard.py
+Set AWS_ACCOUNT_ID and AWS_REGION and run audit_service_roles() to validate the three /service-role/ IAM roles. Operates in read-only audit mode with zero live mutations.
+
+### code_05_control_catalog_region_intersection.py
+Set AWS_ACCOUNT_ID and update GOVERNED_REGIONS before calling audit_enabled_control_targets(enabled_control_arn). Read-only control catalog scanner requiring no teardown.
+
+### code_06_region_deny_mixed_governance_guard.py
+Set AWS_ACCOUNT_ID and run check_mixed_governance_drift() after modifying governedRegions. If out-of-sync OUs appear, re-register them via Control Tower console or ResetEnabledBaseline API.
+
+### code_07_control_concurrency_queue_manager.py
+Set AWS_ACCOUNT_ID and pass dry_run=False with up to 100 control ARNs to queue_controls_with_concurrency_guard(). cleanup_resources() calls disable_control in reverse order for immediate rollback.
+
+### code_08_inheritance_drift_orphan_cleaner.py
+Set AWS_ACCOUNT_ID and pass execute_disable=True to remediate_orphan_controls() to remove orphaned controls from moved child accounts. Always review dry-run output first.
+
+### code_09_nested_ou_quota_calculator.py
+Set AWS_ACCOUNT_ID and pass target ou_id and governed_region_count into audit_ou_quotas(). Read-only Organizations API audit creating zero resources.
+
+### code_10_service_catalog_account_provisioner.py
+Set AWS_ACCOUNT_ID and pass build_provision_payload() output into servicecatalog.provision_product() after verifying check_active_provisioning_slots(). Monitor via DescribeRecord.
+
+### code_11_existing_account_enrollment_validator.py
+Set AWS_ACCOUNT_ID and pass target_account_id and regions list to audit_existing_account_readiness(). Temporary STS credentials expire automatically.
+
+### code_12_suspended_account_safe_close_guard.py
+Set AWS_ACCOUNT_ID and run verify_safe_to_close_account(account_id) before calling organizations.close_account(). Unmanage active accounts first to prevent 90-day OU locks.
+
+### code_13_account_factory_vpc_cidr_guard.py
+Set AWS_ACCOUNT_ID and pass proposed_cidr and existing_cidrs into validate_account_factory_cidr(). Offline CIDR validator requiring zero cleanup.
+
+### code_14_afc_blueprint_hub_guard.py
+Set AWS_ACCOUNT_ID and AFC_HUB_ACCOUNT_ID, then run audit_hub_blueprint_role() and scan_afc_product_types_and_taint() in the hub account. Read-only catalog check.
+
+### code_15_cfct_manifest_v2_alfred_validator.py
+Set AWS_ACCOUNT_ID and run validate_cfct_v2_manifest() and verify_alfred_ssm_parameters() in CI before pushing manifests. Read-only SSM check.
+
+### code_16_aft_step_functions_plan_trigger.py
+Set AFT_ACCOUNT_ID and pass up to 5 accounts into build_aft_invoke_payload() with plan_only=True before live applies. cleanup_resources() calls stop_execution() to abort runs.
+
+### code_17_audit_cross_account_privatelink_guard.py
+Set AUDIT_ACCOUNT_ID, AWS_ORG_ID, and AWS_REGION, then run check_controltower_privatelink_endpoint() to verify private VPC endpoint connectivity. Read-only check.
+
+### code_18_lz4_split_logging_s3_guard.py
+Set AWS_ACCOUNT_ID and AWS_ORG_ID, then call validate_custom_bucket_rules() before attaching the generated bucket policy. Modifies no live S3 buckets directly.
+
+### code_19_ct_backup_baseline_governance.py
+Set AWS_ACCOUNT_ID and pass parent_ou_arn and child_ou_arns into enforce_child_before_parent_disable_order() before calling DisableBaseline. Read-only dependency guard.
+
+### code_20_governance_drift_auto_remediator.py
+Set AWS_ACCOUNT_ID, run scan_all_governance_drift(), then pass dry_run=False to execute_drift_remediation() to restore drifted baselines and controls.
+
+### code_21_lifecycle_event_retry_dedup_guard.py
+Set AWS_ACCOUNT_ID and wire parse_controltower_lifecycle_event(event) into your management account EventBridge rule target Lambda. Stateless event parser.
+
+### code_22_decommission_precheck_orphan_scanner.py
+Set AWS_ACCOUNT_ID and run verify_decommission_prerequisites() before decommissioning, followed by scan_post_decommission_orphans() afterward. Read-only audit script.
