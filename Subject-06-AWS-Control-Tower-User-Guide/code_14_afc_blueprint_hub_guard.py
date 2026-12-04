@@ -1,0 +1,63 @@
+# Topic: AFC Blueprint Hub Guard
+# Keywords: Account Factory Customization, AWSControlTowerBlueprintAccess, TAINTED
+# Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+import os, json, boto3
+from botocore.exceptions import ClientError
+
+MGMT_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "111122223333")
+HUB_ACCOUNT_ID = os.environ.get("AFC_HUB_ACCOUNT_ID", "444455556666")
+CREATED_RESOURCES = []
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Effect": "Allow",
+        "Action": ["iam:GetRole", "servicecatalog:SearchProductsAsAdmin", "servicecatalog:ScanProvisionedProducts"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    sts = boto3.client("sts")
+    acct = sts.get_caller_identity()["Account"]
+    if acct not in (MGMT_ACCOUNT_ID, HUB_ACCOUNT_ID):
+        raise PermissionError(f"AFC Blueprint guard must run in Management or Hub Account, got {acct}")
+    return acct
+
+def audit_hub_blueprint_role():
+    iam = boto3.client("iam")
+    try:
+        role = iam.get_role(RoleName="AWSControlTowerBlueprintAccess")["Role"]
+        trust_str = json.dumps(role.get("AssumeRolePolicyDocument", {}))
+        if MGMT_ACCOUNT_ID not in trust_str:
+            return {"Role": "AWSControlTowerBlueprintAccess", "Status": "MISSING_MGMT_TRUST"}
+        return {"Role": "AWSControlTowerBlueprintAccess", "Status": "VERIFIED"}
+    except ClientError as exc:
+        return {"Role": "AWSControlTowerBlueprintAccess", "Error": exc.response["Error"]["Code"]}
+
+def scan_afc_product_types_and_taint():
+    sc = boto3.client("servicecatalog")
+    legacy_tf = []
+    paginator = sc.get_paginator("search_products_as_admin")
+    for page in paginator.paginate():
+        for p in page.get("ProductViewDetails", []):
+            summary = p.get("ProductViewSummary", {})
+            if summary.get("Type") == "TERRAFORM_OPEN_SOURCE":
+                legacy_tf.append(summary.get("Name"))
+    tainted = []
+    scan_pag = sc.get_paginator("scan_provisioned_products")
+    for page in scan_pag.paginate(AccessLevelFilter={"Key": "Account", "Value": "self"}):
+        for prod in page.get("ProvisionedProducts", []):
+            if prod.get("Status") == "TAINTED":
+                tainted.append(prod["Name"])
+    return {"DeprecatedTerraformOpenSourceProducts": legacy_tf, "TaintedBlueprints": tainted}
+
+def cleanup_resources():
+    CREATED_RESOURCES.clear()
+
+if __name__ == "__main__":
+    try:
+        verify_account_lock()
+        print(json.dumps({"HubRole": audit_hub_blueprint_role(), "CatalogHealth": scan_afc_product_types_and_taint()}, indent=2))
+    finally:
+        cleanup_resources()

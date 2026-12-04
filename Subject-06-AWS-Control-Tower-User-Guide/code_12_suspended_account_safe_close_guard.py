@@ -1,0 +1,60 @@
+# Topic: Suspended Account Safe Close Guard
+# Keywords: CloseAccount, 90-Day Suspended Deadlock, Unmanage, DisableBaseline
+# Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+import os, json, boto3
+from botocore.exceptions import ClientError
+
+MGMT_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "111122223333")
+CREATED_RESOURCES = []
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Effect": "Allow",
+        "Action": ["organizations:ListAccounts", "controltower:ListEnabledBaselines", "controltower:DisableBaseline"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    sts = boto3.client("sts")
+    if sts.get_caller_identity()["Account"] != MGMT_ACCOUNT_ID:
+        raise PermissionError("Safe account close guard must run in Management Account.")
+
+def detect_suspended_enrolled_deadlocks():
+    org = boto3.client("organizations")
+    paginator = org.get_paginator("list_accounts")
+    suspended_ids = set()
+    for page in paginator.paginate():
+        for acct in page.get("Accounts", []):
+            if acct.get("Status") == "SUSPENDED":
+                suspended_ids.add(acct["Id"])
+    ct = boto3.client("controltower")
+    b_pag = ct.get_paginator("list_enabled_baselines")
+    deadlocks = []
+    for page in b_pag.paginate(includeChildren=True):
+        for b in page.get("enabledBaselines", []):
+            target = b.get("targetIdentifier", "")
+            acct_id = target.split("/")[-1]
+            if acct_id in suspended_ids:
+                deadlocks.append({"AccountId": acct_id, "EnabledBaselineArn": b["arn"], "Risk": "Blocks Re-register OU for 90 days"})
+    return deadlocks
+
+def verify_safe_to_close_account(account_id):
+    ct = boto3.client("controltower")
+    paginator = ct.get_paginator("list_enabled_baselines")
+    for page in paginator.paginate(includeChildren=True):
+        for b in page.get("enabledBaselines", []):
+            if account_id in b.get("targetIdentifier", ""):
+                raise RuntimeError(f"STOP: Account {account_id} is still enrolled in Control Tower. Unmanage/DisableBaseline before CloseAccount.")
+    return {"AccountId": account_id, "SafeToClose": True}
+
+def cleanup_resources():
+    CREATED_RESOURCES.clear()
+
+if __name__ == "__main__":
+    try:
+        verify_account_lock()
+        print(json.dumps({"Rule": "Always unenroll before CloseAccount to prevent 90-day OU Re-register lock"}, indent=2))
+    finally:
+        cleanup_resources()

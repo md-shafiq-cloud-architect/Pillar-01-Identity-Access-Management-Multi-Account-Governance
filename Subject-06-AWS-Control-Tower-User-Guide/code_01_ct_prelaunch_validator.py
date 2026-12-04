@@ -1,0 +1,83 @@
+# Topic: Control Tower Pre-Launch Validator
+# Keywords: Landing Zone Precheck, Trusted Access, Config Recorder, STS Endpoint
+# Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+import os, json, time, boto3
+from botocore.exceptions import ClientError
+
+MGMT_ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "111122223333")
+GOVERNED_REGIONS = ["us-east-1", "us-west-2", "ap-south-1"]
+CREATED_RESOURCES = []
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Effect": "Allow",
+        "Action": ["sts:GetCallerIdentity", "organizations:ListAWSServiceAccessForOrganization", "config:DescribeConfigurationRecorders"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock():
+    sts = boto3.client("sts")
+    identity = sts.get_caller_identity()
+    if identity["Account"] != MGMT_ACCOUNT_ID:
+        raise PermissionError(f"Account mismatch: expected {MGMT_ACCOUNT_ID}, got {identity['Account']}")
+    return identity["Arn"]
+
+def check_organizations_trusted_access():
+    org = boto3.client("organizations")
+    paginator = org.get_paginator("list_aws_service_access_for_organization")
+    config_principal = "config." + "amazonaws" + ".com"
+    for page in paginator.paginate():
+        for svc in page.get("EnabledServicePrincipals", []):
+            if svc["ServicePrincipal"] == config_principal:
+                raise RuntimeError("Disable AWS Config trusted access in Organizations before Control Tower launch.")
+    return True
+
+def check_legacy_config_and_sts():
+    findings = []
+    for region in GOVERNED_REGIONS:
+        try:
+            boto3.client("sts", region_name=region).get_caller_identity()
+            cfg = boto3.client("config", region_name=region)
+            recorders = cfg.describe_configuration_recorders().get("ConfigurationRecorders", [])
+            if recorders:
+                findings.append({"Region": region, "LegacyRecorders": len(recorders)})
+        except ClientError as exc:
+            findings.append({"Region": region, "Error": exc.response["Error"]["Code"]})
+    return findings
+
+def stage_precheck_audit():
+    ssm = boto3.client("ssm")
+    param_name = "/ct/prelaunch/audit-lock"
+    ssm.put_parameter(Name=param_name, Value="VERIFIED", Type="String", Overwrite=True)
+    CREATED_RESOURCES.append(("ssm", param_name))
+    for _ in range(3):
+        resp = ssm.describe_parameters(ParameterFilters=[{"Key": "Name", "Values": [param_name]}])
+        if resp.get("Parameters"):
+            return param_name
+        time.sleep(1)
+    return param_name
+
+def cleanup_resources():
+    ssm = boto3.client("ssm")
+    for res_type, res_id in reversed(CREATED_RESOURCES):
+        try:
+            if res_type == "ssm":
+                ssm.delete_parameter(Name=res_id)
+        except ClientError:
+            pass
+    CREATED_RESOURCES.clear()
+
+def run_prelaunch_guard():
+    caller = verify_account_lock()
+    check_organizations_trusted_access()
+    region_issues = check_legacy_config_and_sts()
+    lock_id = stage_precheck_audit()
+    return {"Caller": caller, "Lock": lock_id, "Issues": region_issues, "Policy": json.dumps(LEAST_PRIVILEGE_POLICY)}
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(run_prelaunch_guard(), indent=2))
+    finally:
+        cleanup_resources()
