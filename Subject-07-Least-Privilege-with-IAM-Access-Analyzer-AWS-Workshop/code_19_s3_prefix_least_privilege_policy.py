@@ -1,0 +1,78 @@
+# Topic: S3 Prefix Least Privilege Policy
+# Keywords: AWS IAM, Data Perimeter, Access Analyzer, SCP, RCP, Least Privilege, S3 ABAC, KMS
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-07-Least-Privilege-with-IAM-Access-Analyzer-AWS-Workshop
+
+import json
+import logging
+import boto3
+from botocore.exceptions import ClientError
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("S3PrefixLeastPrivilege")
+
+COMPANY_NAME = "EnterpriseCloudCorp"
+EXPECTED_ACCOUNT_ID = "123456789012"
+BUCKET_NAME = "enterprise-project-vault"
+POLICY_NAME = f"{COMPANY_NAME}-S3-ProjectPrefix-Policy"
+
+def verify_account_lock(sts_client):
+    acct = sts_client.get_caller_identity()["Account"]
+    if acct != EXPECTED_ACCOUNT_ID:
+        raise PermissionError(f"Account lock mismatch: {acct}")
+    logger.info("Account verified: %s", acct)
+
+def build_prefix_restricted_policy():
+    bucket_arn = f"arn:aws:s3:::{BUCKET_NAME}"
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Sid": "AllowListOnlyApprovedPrefixes",
+                "Effect": "Allow",
+                "Action": "s3:ListBucket",
+                "Resource": bucket_arn,
+                "Condition": {"StringLike": {"s3:prefix": ["project-a/*", "project-b/*"]}}
+            },
+            {
+                "Sid": "AllowObjectOpsOnlyInsideApprovedFolders",
+                "Effect": "Allow",
+                "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+                "Resource": [f"{bucket_arn}/project-a/*", f"{bucket_arn}/project-b/*"]
+            }
+        ]
+    })
+
+def deploy_prefix_policy(iam_client):
+    policy_arn = f"arn:aws:iam::{EXPECTED_ACCOUNT_ID}:policy/{POLICY_NAME}"
+    doc = build_prefix_restricted_policy()
+    try:
+        iam_client.get_policy(PolicyArn=policy_arn)
+        iam_client.create_policy_version(PolicyArn=policy_arn, PolicyDocument=doc, SetAsDefault=True)
+        logger.info("Updated prefix policy version: %s", policy_arn)
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] == "NoSuchEntity":
+            iam_client.create_policy(PolicyName=POLICY_NAME, PolicyDocument=doc)
+            logger.info("Created S3 prefix policy: %s", policy_arn)
+        else:
+            raise
+    return policy_arn
+
+def cleanup_resources(iam_client, policy_arn):
+    try:
+        iam_client.delete_policy(PolicyArn=policy_arn)
+        logger.info("Deleted IAM policy: %s", policy_arn)
+    except ClientError as exc:
+        logger.error("Failed deleting policy %s: %s", policy_arn, exc)
+
+def main():
+    sts = boto3.client("sts")
+    iam = boto3.client("iam")
+    try:
+        verify_account_lock(sts)
+        deploy_prefix_policy(iam)
+    except (ClientError, PermissionError) as err:
+        logger.error("S3 prefix policy error: %s", err)
+        raise
+
+if __name__ == "__main__":
+    main()

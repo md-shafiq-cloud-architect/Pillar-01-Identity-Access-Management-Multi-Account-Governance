@@ -1,0 +1,71 @@
+# Topic: Access Analyzer Denied Actions Check
+# Keywords: AWS IAM, Data Perimeter, Access Analyzer, SCP, RCP, Least Privilege, S3 ABAC, KMS
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-07-Least-Privilege-with-IAM-Access-Analyzer-AWS-Workshop
+
+import json
+import logging
+import boto3
+from botocore.exceptions import ClientError
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("DeniedActionsGuard")
+
+EXPECTED_ACCOUNT_ID = "123456789012"
+REGION = "us-east-1"
+PROHIBITED_ACTIONS = [
+    {"action": "logs:PutLogEvents"},
+    {"action": "iam:CreateAccessKey"},
+    {"action": "organizations:LeaveOrganization"}
+]
+
+def verify_account_lock(sts_client):
+    acct = sts_client.get_caller_identity()["Account"]
+    if acct != EXPECTED_ACCOUNT_ID:
+        raise PermissionError(f"Account mismatch: {acct}")
+    logger.info("Account lock verified: %s", acct)
+
+def build_candidate_identity_policy():
+    return json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Sid": "ReadOnlyAuditPermissions",
+                "Effect": "Allow",
+                "Action": ["s3:GetObject", "s3:ListBucket"],
+                "Resource": "*"
+            }
+        ]
+    })
+
+def verify_access_not_granted(aa_client, policy_doc, denied_list=None):
+    target_actions = denied_list if denied_list is not None else PROHIBITED_ACTIONS
+    resp = aa_client.check_access_not_granted(
+        policyDocument=policy_doc,
+        access=target_actions,
+        policyType="IDENTITY_POLICY"
+    )
+    if resp.get("result") != "PASS":
+        reasons = resp.get("reasons", [])
+        logger.error("Prohibited action granted in policy: %s", reasons)
+        raise PermissionError(f"Policy violates prohibited actions standard: {reasons}")
+    logger.info("check_access_not_granted PASSED for %d restricted actions", len(target_actions))
+    return resp["result"]
+
+def cleanup_resources():
+    logger.info("Stateless denied-actions check complete")
+
+def main():
+    sts = boto3.client("sts")
+    aa = boto3.client("accessanalyzer", region_name=REGION)
+    try:
+        verify_account_lock(sts)
+        policy = build_candidate_identity_policy()
+        verify_access_not_granted(aa, policy)
+    except (ClientError, PermissionError) as err:
+        logger.error("Denied action check failed: %s", err)
+        raise
+    finally:
+        cleanup_resources()
+
+if __name__ == "__main__":
+    main()
