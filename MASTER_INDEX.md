@@ -47,6 +47,24 @@
 
 | Code ID | File Link | Topic | Search Keywords |
 | :--- | :--- | :--- | :--- |
+| `code_01` | [`code_01_policy_version_and_mutually_exclusive_linter.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_01_policy_version_and_mutually_exclusive_linter.py) | `Notes [1, 2, 6]` | IAM Policy Element Guard |
+| `code_02` | [`code_02_resource_policy_uuid_and_sid_enforcer.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_02_resource_policy_uuid_and_sid_enforcer.py) | `Notes [3, 4, 5]` | IAM Policy Element Guard |
+| `code_03` | [`code_03_wildcard_principal_and_notprincipal_guard.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_03_wildcard_principal_and_notprincipal_guard.py) | `Notes [7, 8]` | IAM Policy Element Guard |
+| `code_04` | [`code_04_service_principal_regional_optin_validator.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_04_service_principal_regional_optin_validator.py) | `Notes [7]` | IAM Policy Element Guard |
+| `code_05` | [`code_05_notaction_privilege_escalation_guard.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_05_notaction_privilege_escalation_guard.py) | `Notes [9, 10]` | IAM Policy Element Guard |
+| `code_06` | [`code_06_notresource_allow_wildcard_blocker.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_06_notresource_allow_wildcard_blocker.py) | `Notes [11, 12]` | IAM Policy Element Guard |
+| `code_07` | [`code_07_s3_home_folder_policy_variable_builder.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_07_s3_home_folder_policy_variable_builder.py) | `Notes [2, 4, 11, 19]` | IAM Policy Element Guard |
+| `code_08` | [`code_08_mfa_age_and_token_null_check_guard.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_08_mfa_age_and_token_null_check_guard.py) | `Notes [13, 14]` | IAM Policy Element Guard |
+| `code_09` | [`code_09_secure_transport_and_source_ip_guard.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_09_secure_transport_and_source_ip_guard.py) | `Notes [14]` | IAM Policy Element Guard |
+| `code_10` | [`code_10_multivalued_tag_forall_forany_guard.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_10_multivalued_tag_forall_forany_guard.py) | `Notes [14, 16, 17]` | IAM Policy Element Guard |
+| `code_11` | [`code_11_abac_request_and_resource_tag_enforcer.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_11_abac_request_and_resource_tag_enforcer.py) | `Notes [16, 18]` | IAM Policy Element Guard |
+| `code_12` | [`code_12_ifexists_missing_context_key_auditor.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_12_ifexists_missing_context_key_auditor.py) | `Notes [14, 19]` | IAM Policy Element Guard |
+| `code_13` | [`code_13_multi_condition_and_nor_logic_simulator.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_13_multi_condition_and_nor_logic_simulator.py) | `Notes [15]` | IAM Policy Element Guard |
+| `code_14` | [`code_14_access_analyzer_policy_grammar_validator.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_14_access_analyzer_policy_grammar_validator.py) | `Notes [1, 20]` | IAM Policy Element Guard |
+| `code_15` | [`code_15_single_account_parc_evaluation_engine.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_15_single_account_parc_evaluation_engine.py) | `Notes [21, 22, 23]` | IAM Policy Element Guard |
+| `code_16` | [`code_16_permissions_boundary_intersection_guard.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_16_permissions_boundary_intersection_guard.py) | `Notes [21, 22]` | IAM Policy Element Guard |
+| `code_17` | [`code_17_cross_account_dual_trust_verifier.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_17_cross_account_dual_trust_verifier.py) | `Notes [24]` | IAM Policy Element Guard |
+| `code_18` | [`code_18_explicit_vs_implicit_deny_conflict_detector.py`](./Subject-03-IAM-JSON-Policy-Element-Reference/code_18_explicit_vs_implicit_deny_conflict_detector.py) | `Notes [6, 25]` | IAM Policy Element Guard |
 
 
 ## Subject-04: Delegate Access Across AWS Accounts Using IAM Roles

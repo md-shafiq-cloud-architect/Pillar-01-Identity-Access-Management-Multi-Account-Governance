@@ -1,6 +1,7 @@
 # Topic: IAM JSON Policy Element Reference Guard
 # Keywords/Synonyms: IAMPolicy, JSON, PolicyElements, AWS, Pillar-01, Subject-03-IAM-JSON-Policy-Element-Reference
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-03-IAM-JSON-Policy-Element-Reference
+# Linked Notes: Subject-03 -> Notes [11, 12]
 import json
 import os
 import boto3
