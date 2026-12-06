@@ -1,6 +1,7 @@
 # Topic: SCIM v2 Endpoint & Bearer Token Rotation
 # Keywords/Synonyms: SCIM v2, Bearer Token Rotation, ExternalIds, Okta, Entra ID
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [2, 6, 16]
 
 import os, json, boto3
 from datetime import datetime, timezone

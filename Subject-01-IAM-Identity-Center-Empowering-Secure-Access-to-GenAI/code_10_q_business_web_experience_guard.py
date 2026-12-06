@@ -1,6 +1,7 @@
 # Topic: Q Business Web Experience & Group Subscription
 # Keywords/Synonyms: Web Experience, Chat Portal, Q_BUSINESS Subscription, Endpoint
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [4, 8]
 
 import os, json, uuid, boto3
 from botocore.exceptions import ClientError

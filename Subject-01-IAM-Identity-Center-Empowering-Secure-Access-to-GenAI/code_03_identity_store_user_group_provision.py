@@ -1,6 +1,7 @@
 # Topic: Identity Store User & Group Provisioning
 # Keywords/Synonyms: Identity Store, Qusers Group, User Provisioning, Group Membership
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [4, 6]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

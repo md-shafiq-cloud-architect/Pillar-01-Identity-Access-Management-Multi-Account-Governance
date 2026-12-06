@@ -1,6 +1,7 @@
 # Topic: Single-Use JWT Replay & 1-Minute Refresh Timer
 # Keywords/Synonyms: JWT Replay Guard, SHA-256 Ledger, 60s Pre-Expiry Refresh Timer
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [13]
 
 import os, json, time, hashlib, boto3
 from botocore.exceptions import ClientError

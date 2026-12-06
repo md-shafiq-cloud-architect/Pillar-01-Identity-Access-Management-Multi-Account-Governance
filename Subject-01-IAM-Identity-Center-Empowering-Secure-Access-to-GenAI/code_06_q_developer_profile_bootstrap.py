@@ -1,6 +1,7 @@
 # Topic: Amazon Q Developer Profile & IDC Binding
 # Keywords/Synonyms: Amazon Q Developer, CodeWhisperer, IDE SSO, Workforce Profile
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [4, 7]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

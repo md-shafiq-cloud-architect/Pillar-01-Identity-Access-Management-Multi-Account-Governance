@@ -1,6 +1,7 @@
 # Topic: Trusted Identity Propagation Scope Binder
 # Keywords/Synonyms: Trusted Identity Propagation, TIP, qbusiness:conversations:access
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [9, 11, 14]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

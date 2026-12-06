@@ -1,6 +1,7 @@
 # Topic: IAM Identity Center Trusted Token Issuer
 # Keywords/Synonyms: Trusted Token Issuer, OIDC_JWT, OpenID Discovery, Attribute Mapping
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [2, 9, 10]
 
 import os, json, uuid, boto3
 from botocore.exceptions import ClientError

@@ -1,6 +1,7 @@
 # Topic: Reverse-Order GenAI & IDC Master Teardown
 # Keywords/Synonyms: Master Teardown, Kill-Switch, CloudFormation Delete, Cost Cleanup
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [1, 3, 15]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

@@ -1,6 +1,7 @@
 # Topic: OIDC JWT Payload & Claim Integrity Inspector
 # Keywords/Synonyms: OIDC JWT, Claims Validation, iss, aud, sub, email, exp
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [9, 10]
 
 import os, json, time, base64, boto3
 from botocore.exceptions import ClientError

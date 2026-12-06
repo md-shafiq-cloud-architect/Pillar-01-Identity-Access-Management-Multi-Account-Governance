@@ -1,6 +1,7 @@
 # Topic: External SAML 2.0 IdP & GenAI Compatibility
 # Keywords/Synonyms: SAML 2.0, ACS URL, Issuer URL, Active Directory Block, Federation
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [2, 6, 14]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

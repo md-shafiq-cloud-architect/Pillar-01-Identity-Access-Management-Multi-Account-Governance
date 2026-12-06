@@ -1,6 +1,7 @@
 # Topic: Six-Point TIP Pre-Flight Diagnostic Auditor
 # Keywords/Synonyms: TIP Diagnostic, Pre-Flight Audit, Well-Known URI, Scope Verification
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [12]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

@@ -1,6 +1,7 @@
 # Topic: Identity-Enhanced STS Token Exchange Broker
 # Keywords/Synonyms: CreateTokenWithIAM, STS AssumeRole, ProvidedContexts, Token Exchange
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [9, 13]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

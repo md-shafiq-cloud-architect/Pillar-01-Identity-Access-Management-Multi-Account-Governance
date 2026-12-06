@@ -1,6 +1,7 @@
 # Topic: Identity-Aware Q Business ChatSync Client
 # Keywords/Synonyms: ChatSync API, Identity-Enhanced Credentials, User ACL, ClientToken
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [9, 13, 14]
 
 import os, json, uuid, boto3
 from botocore.exceptions import ClientError

@@ -1,6 +1,7 @@
 # Topic: Account-Level IAM Identity Center Bootstrap
 # Keywords/Synonyms: IAM Identity Center, IDC Instance, Portal URL, Account Lock, SSO
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [1, 3, 5, 16]
 
 import os, json, time, uuid, boto3
 from botocore.exceptions import ClientError

@@ -1,6 +1,7 @@
 # Topic: OAuth 2.0 Customer Managed Application
 # Keywords/Synonyms: Customer Managed App, OAuth 2.0, Audience Claim, Portal Visibility
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [9, 11]
 
 import os, json, uuid, boto3
 from botocore.exceptions import ClientError

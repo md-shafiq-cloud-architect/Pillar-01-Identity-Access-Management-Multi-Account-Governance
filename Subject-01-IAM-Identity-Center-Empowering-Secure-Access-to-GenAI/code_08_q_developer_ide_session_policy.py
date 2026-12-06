@@ -1,6 +1,7 @@
 # Topic: Q Developer IDE OIDC Device Flow & 90-Day Session
 # Keywords/Synonyms: OIDC Device Flow, 90-Day Session, IDE Plugin, Session Policy
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [1, 7]
 
 import os, json, boto3
 from botocore.exceptions import ClientError

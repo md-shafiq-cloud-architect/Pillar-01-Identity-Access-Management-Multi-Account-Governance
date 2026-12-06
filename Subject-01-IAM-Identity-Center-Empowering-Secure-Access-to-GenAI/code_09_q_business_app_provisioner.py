@@ -1,6 +1,7 @@
 # Topic: Identity-Aware Amazon Q Business App Provisioner
 # Keywords/Synonyms: Amazon Q Business, AWS_IAM_IDC, Document ACL, GenAI App
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Governance | Subject-01 GenAI IAM Identity Center
+# Linked Notes: Subject-01 -> Notes [2, 4, 8, 16]
 
 import os, json, time, uuid, boto3
 from botocore.exceptions import ClientError
