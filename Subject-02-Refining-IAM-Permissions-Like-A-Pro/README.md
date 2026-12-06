@@ -96,12 +96,25 @@ Executes a deterministic reverse-order cleanup across the workshop stack (CodePi
 
 ---
 
+---
+
 ## Part II: Production Control, Mutation & Kill-Switch Manual (18 Guards)
 
-* **code_01 to code_02 (Analyzers):** Set `EXPECTED_AWS_ACCOUNT_ID` and `AWS_REGION`, then run `run_guard(cleanup=False)`. Run `run_guard(cleanup=True)` to delete analyzers and stop unused-access billing.
-* **code_03 to code_05 (Policy Validators):** Pass candidate JSON policies into `validate_iam_document()`, `enforce_access_not_granted()`, or `verify_no_privilege_escalation()`. Stateless checks require zero cloud cleanup.
-* **code_06 to code_07 (Audits & Policy Gen):** Run `run_unused_audit()` for read-only findings or `run_policy_synthesis(job_id=..., cancel=True)` to abort active CloudTrail policy generation jobs.
-* **code_08 to code_11 (SNS, EventBridge & Lambda):** Set `CLOUD_ADMIN_EMAIL` (confirm email subscription), `VALIDATOR_LAMBDA_ARN`, and `SNS_ALERT_TOPIC_ARN`. Execute `cleanup=True` on each guard to remove targets, rules, functions, and topics in reverse order.
-* **code_12 to code_14 (CI/CD Security Gate):** Set `CODECONNECTION_NAME`, `GITHUB_FULL_REPO`, and `PIPELINE_ARTIFACT_BUCKET`, then complete GitHub OAuth in Console. Run `cleanup=True` to delete pipeline, build project, and connection.
-* **code_15 to code_17 (Boundary, S3 Vault & Alarm):** Set `DEVOPS_ROLE_NAME` and `PIPELINE_ARTIFACT_BUCKET`. Empty S3 object versions before calling `cleanup=True` to delete bucket, boundary, and alarm.
-* **code_18 (Master Teardown):** Verify dry-run with `run_master_teardown(confirm_teardown=False)`, then run `run_master_teardown(confirm_teardown=True)` for full reverse-order sandbox cleanup.
+* **1. `code_01_external_access_analyzer_guard.py`:** Set `EXPECTED_AWS_ACCOUNT_ID` & `AWS_REGION`, run `run_guard(cleanup=False)` to deploy external analyzer; run `run_guard(cleanup=True)` to delete it.
+* **2. `code_02_unused_access_analyzer_guard.py`:** Set `EXPECTED_AWS_ACCOUNT_ID` & `UNUSED_ACCESS_AGE_DAYS`, run `run_guard(cleanup=False)`; run `run_guard(cleanup=True)` immediately after testing to stop unused-access billing.
+* **3. `code_03_iam_policy_grammar_validator.py`:** Pass candidate JSON policies into `validate_iam_document()`. Stateless validation requires zero cloud resource cleanup.
+* **4. `code_04_custom_check_access_not_granted.py`:** Set `FORBIDDEN_ACTIONS` and call `enforce_access_not_granted()`. Stateless automated reasoning check requires no teardown.
+* **5. `code_05_custom_check_no_new_access.py`:** Pass baseline and updated policy JSONs to `verify_no_privilege_escalation()`. Stateless diff check leaves zero resources behind.
+* **6. `code_06_unused_findings_auditor.py`:** Set `EXPECTED_AWS_ACCOUNT_ID` and run `run_unused_audit()` to inventory active unused IAM findings. Read-only scan requires zero cleanup.
+* **7. `code_07_cloudtrail_policy_generator.py`:** Set `principal_arn`, `trail_arn`, and `service_role_arn`, then call `run_policy_synthesis()`. Call `run_policy_synthesis(job_id=..., cancel=True)` to abort active jobs.
+* **8. `code_08_sns_security_alert_topic.py`:** Set `CLOUD_ADMIN_EMAIL` and run `run_sns_guard(cleanup=False)`, then confirm the inbox email. Run `run_sns_guard(cleanup=True)` to delete the SNS topic.
+* **9. `code_09_eventbridge_iam_policy_rule.py`:** Set `VALIDATOR_LAMBDA_ARN` and run `run_rule_guard(cleanup=False)`. Run `run_rule_guard(cleanup=True)` to detach targets and delete the rule.
+* **10. `code_10_eventbridge_unused_access_rule.py`:** Set `UNUSED_ACCESS_LAMBDA_ARN` and run `run_unused_rule_guard(cleanup=False)`. Run `run_unused_rule_guard(cleanup=True)` to remove targets and delete the rule.
+* **11. `code_11_lambda_policy_validator_guard.py`:** Set `SNS_ALERT_TOPIC_ARN` and run `run_lambda_guard(cleanup=False)`. Run `run_lambda_guard(cleanup=True)` to delete the Lambda function, inline policy, and role.
+* **12. `code_12_github_s3_policy_source_guard.py`:** Set `CODECONNECTION_NAME` and run `run_source_guard(cleanup=False)`, then complete GitHub OAuth in Console. Run `run_source_guard(cleanup=True, conn_arn=...)` to delete connection & bucket.
+* **13. `code_13_codebuild_iac_policy_scanner.py`:** Set `CODEBUILD_SERVICE_ROLE_ARN` and run `run_codebuild_guard(cleanup=False)`. Run `run_codebuild_guard(cleanup=True)` to delete the CodeBuild scanner project.
+* **14. `code_14_codepipeline_security_gate.py`:** Set `CODECONNECTION_ARN`, `GITHUB_FULL_REPO`, and `PIPELINE_ARTIFACT_BUCKET`, then run `run_pipeline_guard(cleanup=False)`. Run `run_pipeline_guard(cleanup=True)` to delete the pipeline.
+* **15. `code_15_secops_devops_boundary_guard.py`:** Set `DEVOPS_ROLE_NAME` and run `run_boundary_guard(cleanup=False)`. Run `run_boundary_guard(cleanup=True)` to detach the permissions boundary and delete the policy.
+* **16. `code_16_s3_permissions_artifact_guard.py`:** Set `PIPELINE_ARTIFACT_BUCKET` and run `run_s3_guard(cleanup=False)`. Empty bucket versions before calling `run_s3_guard(cleanup=True)` to delete the bucket.
+* **17. `code_17_cloudwatch_analyzer_alarm_guard.py`:** Set `SNS_ALERT_TOPIC_ARN` and run `run_alarm_guard(cleanup=False)`. Run `run_alarm_guard(cleanup=True)` to delete the CloudWatch error alarm.
+* **18. `code_18_sandbox_master_teardown_guard.py`:** Preview via `run_master_teardown(confirm_teardown=False)`, then run `run_master_teardown(confirm_teardown=True)` for full reverse-order sandbox teardown.

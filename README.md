@@ -7,6 +7,8 @@ Production-grade, single-responsibility AWS & Multi-Cloud security guardrails, l
 * **[Master Search Index (`MASTER_INDEX.md`)](./MASTER_INDEX.md)** — Clickable 1-second keyword index across all scripts in Pillar-01.
 * **[Subject-01: IAM Identity Center — Empowering Secure Access to Generative AI Applications](./Subject-01-IAM-Identity-Center-Empowering-Secure-Access-to-GenAI/README.md)** — 21 single-responsibility Python guards (`code_01` to `code_21`) covering Account vs. Organization IDC instances, SCIM v2 & SAML 2.0 federation, Amazon Q Developer IDE sessions, Amazon Q Business Web Experience, OIDC Trusted Token Issuers, Customer Managed OAuth 2.0 apps, STS `CreateTokenWithIAM` + `AssumeRole` (`ProvidedContexts`) token exchange, 60s pre-expiry refresh timers, and reverse-order teardown.
 
+* **[Subject-02: Refining IAM Permissions Like A Pro](./Subject-02-Refining-IAM-Permissions-Like-A-Pro/README.md)** — 18 single-responsibility Python guards (`code_01` to `code_18`) with Linked PDF Note serial traceability, Access Analyzer validation, GitHub/S3 CodeConnections CI/CD gate, and reverse-order teardown.
+
 ## Security & Architecture Standards
 * **Strict Account Lock:** Every script verifies `sts:GetCallerIdentity` against `EXPECTED_ACCOUNT_ID` prior to execution.
 * **Least-Privilege Embedded Policy:** Each script declares its exact minimum IAM action set (`LEAST_PRIVILEGE_POLICY`).
