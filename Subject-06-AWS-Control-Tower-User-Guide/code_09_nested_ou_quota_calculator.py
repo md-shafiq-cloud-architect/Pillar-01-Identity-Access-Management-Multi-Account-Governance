@@ -1,6 +1,7 @@
 # Topic: Nested OU Quota Calculator
 # Keywords: 5 Nested OU Levels, 10 SCP Limit, 150000 Account Region Matrix
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [5, 6, 12, 21, 33]
 import os, json, boto3
 from botocore.exceptions import ClientError
 

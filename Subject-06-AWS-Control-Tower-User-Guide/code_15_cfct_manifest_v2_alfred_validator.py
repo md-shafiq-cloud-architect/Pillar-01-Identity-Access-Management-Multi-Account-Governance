@@ -1,6 +1,7 @@
 # Topic: CfCT Manifest v2 & Alfred Validator
 # Keywords: 2021-03-15 Schema, alfred_ssm, Customizations for Control Tower
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [8, 9, 10, 33]
 import os, re, json, boto3
 from botocore.exceptions import ClientError
 

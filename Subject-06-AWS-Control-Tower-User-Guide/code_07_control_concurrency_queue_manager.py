@@ -1,6 +1,7 @@
 # Topic: Control Concurrency Queue Manager
 # Keywords: EnableControl Batch, 100 Queue Limit, 10 Concurrent Controls
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [5, 6, 24, 32]
 import os, json, time, boto3
 from botocore.exceptions import ClientError
 

@@ -1,6 +1,7 @@
 # Topic: Control Tower Pre-Launch Validator
 # Keywords: Landing Zone Precheck, Trusted Access, Config Recorder, STS Endpoint
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [1, 2, 12, 21, 22, 30]
 import os, json, time, boto3
 from botocore.exceptions import ClientError
 

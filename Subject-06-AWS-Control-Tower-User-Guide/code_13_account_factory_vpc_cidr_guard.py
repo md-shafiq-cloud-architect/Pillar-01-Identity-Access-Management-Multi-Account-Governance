@@ -1,6 +1,7 @@
 # Topic: Account Factory VPC CIDR Guard
 # Keywords: 172.31.0.0/16 Overlap, RFC1918 CIDR, VPC Peering, Transit Gateway
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [11, 15, 29]
 import os, json, ipaddress, boto3
 from botocore.exceptions import ClientError
 

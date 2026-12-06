@@ -1,6 +1,7 @@
 # Topic: Existing Account Enrollment Validator
 # Keywords: AWSControlTowerExecution, Brownfield Enrollment, Legacy Config
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [2, 14, 15, 22, 30]
 import os, json, boto3
 from botocore.exceptions import ClientError
 

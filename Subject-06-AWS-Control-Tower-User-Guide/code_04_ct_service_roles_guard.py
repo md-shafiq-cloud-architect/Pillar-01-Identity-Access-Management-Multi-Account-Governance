@@ -1,6 +1,7 @@
 # Topic: Control Tower Service Roles Guard
 # Keywords: AWSControlTowerAdmin, CloudTrailRole, StackSetRole, service-role
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [2, 3, 6, 11, 23, 24]
 import os, json, boto3
 from botocore.exceptions import ClientError
 

@@ -1,6 +1,7 @@
 # Topic: AFT Step Functions Plan Trigger
 # Keywords: Account Factory for Terraform, aft-invoke-customizations, plan_only
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [16, 17, 18, 19, 32]
 import os, json, uuid, boto3
 from botocore.exceptions import ClientError
 

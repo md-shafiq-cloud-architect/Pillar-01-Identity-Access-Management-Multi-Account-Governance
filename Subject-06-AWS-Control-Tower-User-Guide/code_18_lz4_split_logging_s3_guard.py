@@ -1,6 +1,7 @@
 # Topic: LZ 4.0 Split Logging S3 Guard
 # Keywords: SecureTransport, SourceOrgID, CloudTrail Config Bucket Separation
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [6, 12, 13, 25, 32, 33]
 import os, json, boto3
 from botocore.exceptions import ClientError
 

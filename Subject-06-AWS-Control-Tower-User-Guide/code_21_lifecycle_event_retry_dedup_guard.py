@@ -1,6 +1,7 @@
 # Topic: Lifecycle Event Retry Dedup Guard
 # Keywords: EventBridge, UpdateManagedAccount, CreateManagedAccount, PrecheckOU
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [26, 27, 28]
 import os, json, boto3
 from botocore.exceptions import ClientError
 

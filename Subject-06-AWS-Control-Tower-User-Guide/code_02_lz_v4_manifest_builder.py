@@ -1,6 +1,7 @@
 # Topic: Landing Zone v4.0 Manifest Builder
 # Keywords: LZ 4.0 Schema, CreateLandingZone, Custom S3 Bucket, Config Enabled
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [3, 4, 6, 7, 32]
 import os, json, uuid, boto3
 from botocore.exceptions import ClientError
 

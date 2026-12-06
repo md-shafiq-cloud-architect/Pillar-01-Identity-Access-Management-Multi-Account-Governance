@@ -1,6 +1,7 @@
 # Topic: AFC Blueprint Hub Guard
 # Keywords: Account Factory Customization, AWSControlTowerBlueprintAccess, TAINTED
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [15, 16, 24, 33]
 import os, json, boto3
 from botocore.exceptions import ClientError
 

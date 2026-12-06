@@ -1,6 +1,7 @@
 # Topic: Region Deny & Mixed Governance Guard
 # Keywords: AWS-GR_REGION_DENY, CT.MULTISERVICE.PV.1, Mixed Governance Drift
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [1, 7, 11, 12, 34]
 import os, json, boto3
 from botocore.exceptions import ClientError
 

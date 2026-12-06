@@ -1,6 +1,7 @@
 # Topic: Service Catalog Account Provisioner
 # Keywords: Account Factory, ProvisionProduct, ManagedOrganizationalUnit, 5 Concurrency
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [5, 12, 13, 30]
 import os, json, uuid, boto3
 from botocore.exceptions import ClientError
 

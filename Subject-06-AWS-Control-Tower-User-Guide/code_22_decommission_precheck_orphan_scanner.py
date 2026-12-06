@@ -1,6 +1,7 @@
 # Topic: Decommission Precheck & Orphan Scanner
 # Keywords: DeleteLandingZone, BackupBaseline Check, Orphan StackSets & SCPs
 # Cloud, Pillar & Subject: AWS | Pillar-01 Multi-Account Governance | Subject-06 AWS Control Tower
+# Linked Notes: Subject-06 -> Notes [28, 29, 36]
 import os, json, boto3
 from botocore.exceptions import ClientError
 
