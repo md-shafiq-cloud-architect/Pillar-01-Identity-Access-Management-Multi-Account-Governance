@@ -1,6 +1,7 @@
 # Topic: Policy Troubleshooter SCP Boundary Guard
 # Keywords/Synonyms: Access Troubleshooter, GetRequestAuthorizationDetails, GetRequestAuthorizationPolicy, SCP Leak Prevention
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [6, 7]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

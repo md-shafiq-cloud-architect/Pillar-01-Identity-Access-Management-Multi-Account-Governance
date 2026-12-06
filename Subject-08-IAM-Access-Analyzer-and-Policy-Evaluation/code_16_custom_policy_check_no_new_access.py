@@ -1,6 +1,7 @@
 # Topic: Custom Policy Check No New Access
 # Keywords/Synonyms: CheckNoNewAccess, CheckAccessNotGranted, CheckNoPublicAccess, CI/CD Policy Gate
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [6]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

@@ -1,6 +1,7 @@
 # Topic: Analyzer EventBridge Alert Router
 # Keywords/Synonyms: EventBridge, aws.access-analyzer, Access Preview State Change, SNS Alerting, isDeleted
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [4]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

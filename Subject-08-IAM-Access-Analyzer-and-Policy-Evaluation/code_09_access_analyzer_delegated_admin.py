@@ -1,6 +1,7 @@
 # Topic: Access Analyzer Delegated Admin
 # Keywords/Synonyms: Delegated Administrator, AWS Organizations, RegisterDelegatedAdministrator, Multi-Account
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [3]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

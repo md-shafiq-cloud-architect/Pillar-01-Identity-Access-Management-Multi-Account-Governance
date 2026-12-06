@@ -1,6 +1,7 @@
 # Topic: External Access Analyzer Deployer
 # Keywords/Synonyms: External Access Analyzer, AWSServiceRoleForAccessAnalyzer, Zelkova, Zone of Trust
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [3, 5, 6]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

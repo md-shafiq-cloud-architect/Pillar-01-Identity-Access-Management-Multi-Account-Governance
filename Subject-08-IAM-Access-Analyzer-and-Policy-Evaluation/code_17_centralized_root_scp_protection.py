@@ -1,6 +1,7 @@
 # Topic: Centralized Root & SCP Protection
 # Keywords/Synonyms: Centralized Root Access, Member Root User SCP, EnableOrganizationsRootCredentialsManagement
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [8]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

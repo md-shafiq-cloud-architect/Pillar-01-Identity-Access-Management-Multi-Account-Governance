@@ -1,6 +1,7 @@
 # Topic: Explicit Deny Override Validator
 # Keywords/Synonyms: Explicit Deny vs Implicit Deny, Effect Deny Precedence, IAM Credential Report Block
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [2]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

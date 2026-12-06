@@ -1,6 +1,7 @@
 # Topic: Cross-Account Dual Approval Enforcer
 # Keywords/Synonyms: Cross-Account Access, Trusted vs Trusting Account, Dual Allow, S3 Bucket Policy
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [2]
 import boto3, json, os
 from botocore.exceptions import ClientError
 

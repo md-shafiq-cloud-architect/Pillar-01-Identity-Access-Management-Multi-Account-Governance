@@ -1,6 +1,7 @@
 # Topic: SAML Federation Provider Hardener
 # Keywords/Synonyms: SAML 2.0 Federation, RoleSessionName, SourceIdentity, DurationSeconds, Private Key Limit 2
 # Cloud, Pillar & Subject: AWS | Pillar-01 IAM & Multi-Account Governance | Subject-08 IAM Access Analyzer & Policy Evaluation
+# Linked Notes: Subject-08 -> Notes [8]
 import boto3, json, os, re
 from botocore.exceptions import ClientError
 

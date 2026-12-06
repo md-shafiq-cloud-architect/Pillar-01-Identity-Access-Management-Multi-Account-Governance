@@ -19,6 +19,8 @@ Production-grade, single-responsibility AWS & Multi-Cloud security guardrails, l
 
 * **[Subject-07: Least Privilege with IAM Access Analyzer (AWS Workshop)](./Subject-07-Least-Privilege-with-IAM-Access-Analyzer-AWS-Workshop/README.md)** — 22 single-responsibility Python guards (`code_01` to `code_22`) with Linked PDF Note serial traceability covering Data Perimeters (Trusted Identities RCP, Trusted Resources SCP, Expected Networks SCP, VPC Endpoints, Lambda VPC Config), ExternalId trusts, `ValidatePolicy`, Custom Policy Checks (`NoPublicAccess`, `DeniedActions`, `NoNewAccess`), CloudTrail policy generation, SQS remediation, EventBridge/SNS alerts, automated `CreatePolicyVersion` Lambda reviews, Permissions Boundaries, KMS key policies, and S3 prefix/ABAC tag conditions.
 
+* **[Subject-08: AWS IAM Access Analyzer & Policy Evaluation Logic](./Subject-08-IAM-Access-Analyzer-and-Policy-Evaluation/README.md)** — 18 single-responsibility Python guards (`code_01` to `code_18`) with Linked PDF Note serial traceability covering Request Context PARC simulation, Same-Account Union vs. Cross-Account Dual-Approval, Explicit vs. Implicit Deny precedence, Access Troubleshooter SCP leak protection, External/Internal/Unused Access Analyzers, Delegated Admin, Archive Rules, Error Findings remediation, EventBridge routing, Security Hub CSPM ASFF sync, CloudTrail API auditing, `ValidatePolicy`, Custom Policy Checks, Centralized Root SCPs, and SAML 2.0 federation hardening.
+
 ## Security & Architecture Standards
 * **Strict Account Lock:** Every script verifies `sts:GetCallerIdentity` against `EXPECTED_ACCOUNT_ID` prior to execution.
 * **Least-Privilege Embedded Policy:** Each script declares its exact minimum IAM action set (`LEAST_PRIVILEGE_POLICY`).
