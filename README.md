@@ -17,6 +17,8 @@ Production-grade, single-responsibility AWS & Multi-Cloud security guardrails, l
 
 * **[Subject-06: AWS Control Tower User Guide](./Subject-06-AWS-Control-Tower-User-Guide/README.md)** — 22 single-responsibility Python guards (`code_01` to `code_22`) with Linked PDF Note serial traceability covering Landing Zone v4.0 schemas, `/service-role/` trust conditions, KMS CMK policies, `150,000` capacity formulas, Mixed Governance & Region Deny, CfCT v2 (`alfred`), AFC Hub Blueprints, AFT pipelines, EventBridge Drift remediation, L5 Nested OUs, split logging buckets, and safe decommissioning.
 
+* **[Subject-07: Least Privilege with IAM Access Analyzer (AWS Workshop)](./Subject-07-Least-Privilege-with-IAM-Access-Analyzer-AWS-Workshop/README.md)** — 22 single-responsibility Python guards (`code_01` to `code_22`) with Linked PDF Note serial traceability covering Data Perimeters (Trusted Identities RCP, Trusted Resources SCP, Expected Networks SCP, VPC Endpoints, Lambda VPC Config), ExternalId trusts, `ValidatePolicy`, Custom Policy Checks (`NoPublicAccess`, `DeniedActions`, `NoNewAccess`), CloudTrail policy generation, SQS remediation, EventBridge/SNS alerts, automated `CreatePolicyVersion` Lambda reviews, Permissions Boundaries, KMS key policies, and S3 prefix/ABAC tag conditions.
+
 ## Security & Architecture Standards
 * **Strict Account Lock:** Every script verifies `sts:GetCallerIdentity` against `EXPECTED_ACCOUNT_ID` prior to execution.
 * **Least-Privilege Embedded Policy:** Each script declares its exact minimum IAM action set (`LEAST_PRIVILEGE_POLICY`).

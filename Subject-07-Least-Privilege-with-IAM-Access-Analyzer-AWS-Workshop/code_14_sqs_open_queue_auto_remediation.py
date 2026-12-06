@@ -1,6 +1,7 @@
 # Topic: Sqs Open Queue Auto Remediation
 # Keywords: AWS IAM, Data Perimeter, Access Analyzer, SCP, RCP, Least Privilege, S3 ABAC, KMS
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-07-Least-Privilege-with-IAM-Access-Analyzer-AWS-Workshop
+# Linked Notes: Subject-07 -> Notes [3]
 
 import json
 import logging

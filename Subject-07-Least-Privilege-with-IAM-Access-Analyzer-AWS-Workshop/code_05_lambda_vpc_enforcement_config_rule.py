@@ -1,6 +1,7 @@
 # Topic: Lambda Vpc Enforcement Config Rule
 # Keywords: AWS IAM, Data Perimeter, Access Analyzer, SCP, RCP, Least Privilege, S3 ABAC, KMS
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-07-Least-Privilege-with-IAM-Access-Analyzer-AWS-Workshop
+# Linked Notes: Subject-07 -> Notes [1]
 
 import logging
 import boto3
