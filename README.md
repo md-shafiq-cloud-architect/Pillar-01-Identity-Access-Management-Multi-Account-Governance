@@ -15,6 +15,8 @@ Production-grade, single-responsibility AWS & Multi-Cloud security guardrails, l
 
 * **[Subject-05: AWS Organizations User Guide](./Subject-05-AWS-Organizations-User-Guide/README.md)** — 20 single-responsibility Python guards (`code_01` to `code_20`) with Linked PDF Note serial traceability covering All-Features root locks, Centralized Root Access, Workload OUs, SCPs, RCPs, Delegated Admin Resource Policies, Declarative EC2/S3/Backup/Tag/Chatbot/AI Opt-Out/Security Hub CSPM/GuardDuty/Inspector/Bedrock/Upgrade Rollout policies, and `us-east-1` EventBridge watchdogs.
 
+* **[Subject-06: AWS Control Tower User Guide](./Subject-06-AWS-Control-Tower-User-Guide/README.md)** — 22 single-responsibility Python guards (`code_01` to `code_22`) with Linked PDF Note serial traceability covering Landing Zone v4.0 schemas, `/service-role/` trust conditions, KMS CMK policies, `150,000` capacity formulas, Mixed Governance & Region Deny, CfCT v2 (`alfred`), AFC Hub Blueprints, AFT pipelines, EventBridge Drift remediation, L5 Nested OUs, split logging buckets, and safe decommissioning.
+
 ## Security & Architecture Standards
 * **Strict Account Lock:** Every script verifies `sts:GetCallerIdentity` against `EXPECTED_ACCOUNT_ID` prior to execution.
 * **Least-Privilege Embedded Policy:** Each script declares its exact minimum IAM action set (`LEAST_PRIVILEGE_POLICY`).
