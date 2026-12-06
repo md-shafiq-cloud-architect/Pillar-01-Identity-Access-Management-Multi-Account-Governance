@@ -1,6 +1,7 @@
 # Topic: Code 09 Ec2 Allowed Images Inspector Gate
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_09_ec2_allowed_images_inspector_gate.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [14, 15]
 import json
 import os
 import boto3

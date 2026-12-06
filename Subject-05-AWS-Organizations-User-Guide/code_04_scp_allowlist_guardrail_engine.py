@@ -1,6 +1,7 @@
 # Topic: Code 04 Scp Allowlist Guardrail Engine
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_04_scp_allowlist_guardrail_engine.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [1, 3, 10, 11, 42]
 import json
 import os
 import boto3

@@ -1,6 +1,7 @@
 # Topic: Code 01 Org All Features Root Guard
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_01_org_all_features_root_guard.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [1, 3, 4, 5, 60, 65]
 import json
 import os
 import boto3

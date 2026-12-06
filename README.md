@@ -13,6 +13,8 @@ Production-grade, single-responsibility AWS & Multi-Cloud security guardrails, l
 
 * **[Subject-04: Delegate Access Across AWS Accounts Using IAM Roles](./Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles/README.md)** — 22 single-responsibility Python guards (`code_01` to `code_22`) with Linked PDF Note serial traceability covering cross-account `AssumeRole`, `ExternalId`, MFA enforcement, `AssumeRoot`, ABAC tags, SAML 2.0 & GitHub OIDC, outbound & cross-partition JWT federation, `SourceIdentity`, transitive tags, data perimeters, FAS, and Access Analyzer Zelkova gates.
 
+* **[Subject-05: AWS Organizations User Guide](./Subject-05-AWS-Organizations-User-Guide/README.md)** — 20 single-responsibility Python guards (`code_01` to `code_20`) with Linked PDF Note serial traceability covering All-Features root locks, Centralized Root Access, Workload OUs, SCPs, RCPs, Delegated Admin Resource Policies, Declarative EC2/S3/Backup/Tag/Chatbot/AI Opt-Out/Security Hub CSPM/GuardDuty/Inspector/Bedrock/Upgrade Rollout policies, and `us-east-1` EventBridge watchdogs.
+
 ## Security & Architecture Standards
 * **Strict Account Lock:** Every script verifies `sts:GetCallerIdentity` against `EXPECTED_ACCOUNT_ID` prior to execution.
 * **Least-Privilege Embedded Policy:** Each script declares its exact minimum IAM action set (`LEAST_PRIVILEGE_POLICY`).

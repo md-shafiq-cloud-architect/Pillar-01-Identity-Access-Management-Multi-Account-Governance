@@ -1,6 +1,7 @@
 # Topic: Code 08 Ec2 Declarative Network Compute Lock
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_08_ec2_declarative_network_compute_lock.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [14, 15, 42]
 import json
 import os
 import boto3

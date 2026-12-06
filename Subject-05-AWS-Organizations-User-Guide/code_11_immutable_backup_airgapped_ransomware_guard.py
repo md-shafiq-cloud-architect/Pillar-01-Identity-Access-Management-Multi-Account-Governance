@@ -1,6 +1,7 @@
 # Topic: Code 11 Immutable Backup Airgapped Ransomware Guard
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_11_immutable_backup_airgapped_ransomware_guard.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [15, 16, 17, 18, 42]
 import json
 import os
 import boto3

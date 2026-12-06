@@ -1,6 +1,7 @@
 # Topic: Code 20 Org Lifecycle State Eventbridge Watchdog
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_20_org_lifecycle_state_eventbridge_watchdog.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [1, 3, 6, 8, 63, 64]
 import json
 import os
 from datetime import datetime, timezone

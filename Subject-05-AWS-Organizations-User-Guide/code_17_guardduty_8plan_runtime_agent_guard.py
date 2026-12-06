@@ -1,6 +1,7 @@
 # Topic: Code 17 Guardduty 8Plan Runtime Agent Guard
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_17_guardduty_8plan_runtime_agent_guard.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [40, 41]
 import json
 import os
 import boto3

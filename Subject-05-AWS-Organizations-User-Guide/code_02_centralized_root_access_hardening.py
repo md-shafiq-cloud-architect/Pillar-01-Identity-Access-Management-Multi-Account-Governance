@@ -1,6 +1,7 @@
 # Topic: Code 02 Centralized Root Access Hardening
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_02_centralized_root_access_hardening.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [2, 5, 10, 56]
 import json
 import os
 import boto3

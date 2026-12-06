@@ -1,6 +1,7 @@
 # Topic: Code 10 S3 Org Block Public Access Guard
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_10_s3_org_block_public_access_guard.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [40]
 import json
 import os
 import boto3

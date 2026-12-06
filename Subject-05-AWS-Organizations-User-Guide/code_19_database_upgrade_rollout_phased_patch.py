@@ -1,6 +1,7 @@
 # Topic: Code 19 Database Upgrade Rollout Phased Patch
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_19_database_upgrade_rollout_phased_patch.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [39, 40, 43]
 import json
 import os
 import boto3

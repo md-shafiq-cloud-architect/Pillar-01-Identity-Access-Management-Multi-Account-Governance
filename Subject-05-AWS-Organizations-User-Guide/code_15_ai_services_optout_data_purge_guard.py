@@ -1,6 +1,7 @@
 # Topic: Code 15 Ai Services Optout Data Purge Guard
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_15_ai_services_optout_data_purge_guard.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [1, 35, 36, 43]
 import json
 import os
 import boto3

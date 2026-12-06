@@ -1,6 +1,7 @@
 # Topic: Code 14 Chat Applications Security Guardrail
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_14_chat_applications_security_guardrail.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [34, 35, 43]
 import json
 import os
 import boto3

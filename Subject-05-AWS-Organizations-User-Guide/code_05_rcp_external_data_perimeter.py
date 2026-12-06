@@ -1,6 +1,7 @@
 # Topic: Code 05 Rcp External Data Perimeter
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_05_rcp_external_data_perimeter.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [1, 10, 11, 12, 42]
 import json
 import os
 import boto3

@@ -1,6 +1,7 @@
 # Topic: Code 03 Foundational Ou Hierarchy Enforcer
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_03_foundational_ou_hierarchy_enforcer.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [1, 2, 8, 9]
 import json
 import os
 import boto3

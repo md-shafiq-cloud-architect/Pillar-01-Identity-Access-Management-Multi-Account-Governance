@@ -1,6 +1,7 @@
 # Topic: Code 18 Inspector And Bedrock Guardrail Enforcer
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_18_inspector_and_bedrock_guardrail_enforcer.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [38, 39]
 import json
 import os
 import boto3

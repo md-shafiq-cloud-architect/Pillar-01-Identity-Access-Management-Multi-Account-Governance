@@ -1,6 +1,7 @@
 # Topic: Code 12 Tag Policy Abac Untagged Blindspot Guard
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_12_tag_policy_abac_untagged_blindspot_guard.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [18, 19, 43]
 import json
 import os
 import boto3

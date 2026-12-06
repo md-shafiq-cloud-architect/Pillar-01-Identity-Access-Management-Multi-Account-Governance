@@ -1,6 +1,7 @@
 # Topic: Code 13 Iac Mandatory Tagging Stackhook Validator
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_13_iac_mandatory_tagging_stackhook_validator.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [18, 19, 34]
 import json
 import os
 import boto3

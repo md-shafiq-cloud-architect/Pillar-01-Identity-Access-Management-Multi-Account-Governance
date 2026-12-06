@@ -1,6 +1,7 @@
 # Topic: Code 07 Declarative Inheritance Invalid Policy Detector
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_07_declarative_inheritance_invalid_policy_detector.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [13, 14]
 import json
 import os
 import boto3

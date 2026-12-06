@@ -1,6 +1,7 @@
 # Topic: Code 06 Delegated Admin Resource Policy
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_06_delegated_admin_resource_policy.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [1, 41, 61, 62]
 import json
 import os
 import boto3

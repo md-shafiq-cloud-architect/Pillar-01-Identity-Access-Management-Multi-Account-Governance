@@ -1,6 +1,7 @@
 # Topic: Code 16 Security Hub Cspm Posture Enforcer
 # Keywords/Synonyms: AWS Organizations, SCP, RCP, Declarative Policy, code_16_security_hub_cspm_posture_enforcer.py
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-05-AWS-Organizations-User-Guide
+# Linked Notes: Subject-05 -> Notes [37, 38, 43]
 import json
 import os
 import boto3
