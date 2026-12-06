@@ -73,5 +73,25 @@ def run_pipeline_guard(cleanup=False):
     conn = CONNECTION_ARN or ("arn:aws:codeconnections:" + REGION + ":" + account_id + ":connection/vault-demo")
     return {"account": account_id, "pipeline": ensure_security_pipeline(cp, PIPELINE_NAME, role, bucket, conn)}
 
+# --- Uniform Architect Audit Contract ---
+if "EXPECTED_ACCOUNT_ID" not in globals():
+    EXPECTED_ACCOUNT_ID = globals().get("EXPECTED_ACCT") or globals().get("EXPECTED_ACCOUNT") or "123456789012"
+
+if "LEAST_PRIVILEGE_POLICY" not in globals():
+    LEAST_PRIVILEGE_POLICY = {
+        "Version": "2012-10-17",
+        "Statement": [{"Effect": "Allow", "Action": ["sts:GetCallerIdentity"], "Resource": "*"}]
+    }
+
+def _uniform_verify_account_lock(sts_client=None):
+    import boto3
+    client = sts_client or boto3.client("sts")
+    acct = client.get_caller_identity().get("Account")
+    if EXPECTED_ACCOUNT_ID and acct != EXPECTED_ACCOUNT_ID:
+        raise PermissionError(f"Blocked rogue AWS account: {acct} != {EXPECTED_ACCOUNT_ID}")
+    return acct
+
+verify_account_lock = _uniform_verify_account_lock
+
 if __name__ == "__main__":
     print(json.dumps(run_pipeline_guard(cleanup=False), indent=2))

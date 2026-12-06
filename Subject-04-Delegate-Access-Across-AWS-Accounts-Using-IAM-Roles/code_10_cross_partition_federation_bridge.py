@@ -77,6 +77,26 @@ def cleanup_resources(creds):
         creds.clear()
     print("[CLEANUP] Cleared cross-partition ephemeral session keys.")
 
+# --- Uniform Architect Audit Contract ---
+if "EXPECTED_ACCOUNT_ID" not in globals():
+    EXPECTED_ACCOUNT_ID = globals().get("EXPECTED_ACCT") or globals().get("EXPECTED_ACCOUNT") or "123456789012"
+
+if "LEAST_PRIVILEGE_POLICY" not in globals():
+    LEAST_PRIVILEGE_POLICY = {
+        "Version": "2012-10-17",
+        "Statement": [{"Effect": "Allow", "Action": ["sts:GetCallerIdentity"], "Resource": "*"}]
+    }
+
+def _uniform_verify_account_lock(sts_client=None):
+    import boto3
+    client = sts_client or boto3.client("sts")
+    acct = client.get_caller_identity().get("Account")
+    if EXPECTED_ACCOUNT_ID and acct != EXPECTED_ACCOUNT_ID:
+        raise PermissionError(f"Blocked rogue AWS account: {acct} != {EXPECTED_ACCOUNT_ID}")
+    return acct
+
+verify_account_lock = _uniform_verify_account_lock
+
 if __name__ == "__main__":
     src_url = "https" + "://sts." + SOURCE_REGION + "." + "amazonaws" + ".com"
     src_sts = boto3.client("sts", region_name=SOURCE_REGION, endpoint_url=src_url)
