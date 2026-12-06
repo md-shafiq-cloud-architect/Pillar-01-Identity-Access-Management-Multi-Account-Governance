@@ -1,6 +1,7 @@
 # Topic: Unused Findings Auditor
 # Keywords/Synonyms: ListFindingsV2, GetFindingV2, Stale Credentials, Dormant Role Inventory
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [5, 10]
 
 import os
 import json

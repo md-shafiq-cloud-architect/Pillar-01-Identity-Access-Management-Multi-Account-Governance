@@ -1,10 +1,9 @@
 # Topic: Sandbox Master Teardown Guard
 # Keywords/Synonyms: Reverse-Order Teardown, Sandbox Cleanup, Cost Protection Kill-Switch
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [2, 14]
 
-import os
-import json
-import boto3
+import os, json, boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -14,18 +13,15 @@ EXPECTED_ACCOUNT = os.environ.get("EXPECTED_AWS_ACCOUNT_ID", "")
 
 LEAST_PRIVILEGE_POLICY = {
     "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "SandboxReverseOrderTeardown",
-            "Effect": "Allow",
-            "Action": [
-                "codepipeline:DeletePipeline", "codebuild:DeleteProject", "codecommit:DeleteRepository",
-                "events:RemoveTargets", "events:DeleteRule", "lambda:DeleteFunction",
-                "cloudwatch:DeleteAlarms", "access-analyzer:DeleteAnalyzer", "sts:GetCallerIdentity"
-            ],
-            "Resource": "*"
-        }
-    ]
+    "Statement": [{
+        "Sid": "SandboxReverseOrderTeardown",
+        "Effect": "Allow",
+        "Action": ["codepipeline:DeletePipeline", "codebuild:DeleteProject", "codeconnections:ListConnections",
+                   "codeconnections:DeleteConnection", "events:RemoveTargets", "events:DeleteRule",
+                   "lambda:DeleteFunction", "cloudwatch:DeleteAlarms", "access-analyzer:DeleteAnalyzer",
+                   "sts:GetCallerIdentity"],
+        "Resource": "*"
+    }]
 }
 
 def verify_account_lock(sts_client):
@@ -44,7 +40,7 @@ def safe_call(fn, *args, **kwargs):
 def cleanup_resources(region):
     cp = boto3.client("codepipeline", region_name=region, config=BOTO_CFG)
     cb = boto3.client("codebuild", region_name=region, config=BOTO_CFG)
-    cc = boto3.client("codecommit", region_name=region, config=BOTO_CFG)
+    cc = boto3.client("codeconnections", region_name=region, config=BOTO_CFG)
     ev = boto3.client("events", region_name=region, config=BOTO_CFG)
     lam = boto3.client("lambda", region_name=region, config=BOTO_CFG)
     cw = boto3.client("cloudwatch", region_name=region, config=BOTO_CFG)
@@ -52,7 +48,9 @@ def cleanup_resources(region):
     steps = {}
     steps["1_pipeline"] = safe_call(cp.delete_pipeline, name="VaultIamPolicySecurityGate")
     steps["2_codebuild"] = safe_call(cb.delete_project, name="IacScanPolicyValidator")
-    steps["3_codecommit"] = safe_call(cc.delete_repository, repositoryName="vault-iam-policy-iac-repo")
+    for conn in cc.list_connections(ProviderTypeFilter="GitHub").get("Connections", []):
+        if conn["ConnectionName"] == "vault-github-policy-conn":
+            steps["3_codeconnection"] = safe_call(cc.delete_connection, ConnectionArn=conn["ConnectionArn"])
     for rule in ("VaultIamPolicyMutationRule", "WorkshopUnusedAccess-EventBridgeRule"):
         safe_call(ev.remove_targets, Rule=rule, Ids=["ValidatorLambdaTarget", "UnusedAccessLambda"], Force=True)
         steps["4_rule_" + rule] = safe_call(ev.delete_rule, Name=rule, Force=True)

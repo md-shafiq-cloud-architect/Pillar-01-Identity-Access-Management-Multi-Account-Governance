@@ -1,6 +1,7 @@
 # Topic: SNS Security Alert Topic
 # Keywords/Synonyms: IAMAccessAnalyzerFindingNotifications, KMS Encrypted SNS, Email Alert
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [6, 7, 9]
 
 import os
 import json

@@ -1,0 +1,76 @@
+# Topic: GitHub & S3 Policy Source Guard
+# Keywords/Synonyms: AWS CodeConnections, GitHub Source, Versioned S3 Source, Policy Repo
+# Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [1, 6, 11, 12]
+
+import os, json, boto3
+from botocore.config import Config
+from botocore.exceptions import ClientError
+
+BOTO_CFG = Config(retries={"max_attempts": 5, "mode": "adaptive"}, connect_timeout=5, read_timeout=15)
+REGION = os.environ.get("AWS_REGION", "us-east-1")
+CONN_NAME = os.environ.get("CODECONNECTION_NAME", "vault-github-policy-conn")
+EXPECTED_ACCOUNT = os.environ.get("EXPECTED_AWS_ACCOUNT_ID", "")
+
+LEAST_PRIVILEGE_POLICY = {
+    "Version": "2012-10-17",
+    "Statement": [{
+        "Sid": "CodeConnectionsAndS3SourceGuard",
+        "Effect": "Allow",
+        "Action": ["codeconnections:CreateConnection", "codeconnections:ListConnections",
+                   "codeconnections:DeleteConnection", "s3:CreateBucket",
+                   "s3:PutBucketVersioning", "s3:DeleteBucket", "sts:GetCallerIdentity"],
+        "Resource": "*"
+    }]
+}
+
+def verify_account_lock(sts_client):
+    account_id = sts_client.get_caller_identity()["Account"]
+    if EXPECTED_ACCOUNT and account_id != EXPECTED_ACCOUNT:
+        raise RuntimeError(f"Account lock mismatch: {account_id}")
+    return account_id
+
+def ensure_github_and_s3_source(cc_client, s3_client, conn_name, bucket_name):
+    for page in cc_client.get_paginator("list_connections").paginate(ProviderTypeFilter="GitHub"):
+        for conn in page.get("Connections", []):
+            if conn["ConnectionName"] == conn_name:
+                return {"connectionArn": conn["ConnectionArn"], "status": conn["ConnectionStatus"], "created": False}
+    conn_arn = cc_client.create_connection(ProviderType="GitHub", ConnectionName=conn_name)["ConnectionArn"]
+    try:
+        if REGION == "us-east-1":
+            s3_client.create_bucket(Bucket=bucket_name)
+        else:
+            s3_client.create_bucket(Bucket=bucket_name, CreateBucketConfiguration={"LocationConstraint": REGION})
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] not in ("BucketAlreadyOwnedByYou", "BucketAlreadyExists"):
+            raise
+    s3_client.put_bucket_versioning(Bucket=bucket_name, VersioningConfiguration={"Status": "Enabled"})
+    return {"connectionArn": conn_arn, "s3SourceBucket": bucket_name, "created": True}
+
+def cleanup_resources(cc_client, s3_client, conn_arn, bucket_name):
+    res = {}
+    if conn_arn:
+        try:
+            cc_client.delete_connection(ConnectionArn=conn_arn)
+            res["connectionDeleted"] = True
+        except ClientError as exc:
+            res["connectionError"] = exc.response["Error"]["Code"]
+    try:
+        s3_client.delete_bucket(Bucket=bucket_name)
+        res["bucketDeleted"] = True
+    except ClientError as exc:
+        res["bucketError"] = exc.response["Error"]["Code"]
+    return res
+
+def run_source_guard(cleanup=False, conn_arn=""):
+    sts = boto3.client("sts", region_name=REGION, config=BOTO_CFG)
+    cc = boto3.client("codeconnections", region_name=REGION, config=BOTO_CFG)
+    s3 = boto3.client("s3", region_name=REGION, config=BOTO_CFG)
+    account_id = verify_account_lock(sts)
+    bucket_name = "vault-iam-policy-source-" + account_id
+    if cleanup:
+        return {"account": account_id, "cleanup": cleanup_resources(cc, s3, conn_arn, bucket_name)}
+    return {"account": account_id, "source": ensure_github_and_s3_source(cc, s3, CONN_NAME, bucket_name)}
+
+if __name__ == "__main__":
+    print(json.dumps(run_source_guard(cleanup=False), indent=2))

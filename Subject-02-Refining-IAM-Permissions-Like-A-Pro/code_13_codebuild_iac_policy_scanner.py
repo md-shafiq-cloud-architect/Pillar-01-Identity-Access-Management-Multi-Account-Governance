@@ -1,10 +1,9 @@
 # Topic: CodeBuild IaC Policy Scanner
-# Keywords/Synonyms: IacScanPolicyValidator, cfn-policy-validator, CI/CD Static Scan
+# Keywords/Synonyms: IacScanPolicyValidator, cfn-policy-validator, CheckAccessNotGranted, CI/CD Scan
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [1, 6, 8, 13]
 
-import os
-import json
-import boto3
+import os, json, boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -12,7 +11,6 @@ BOTO_CFG = Config(retries={"max_attempts": 5, "mode": "adaptive"}, connect_timeo
 REGION = os.environ.get("AWS_REGION", "us-east-1")
 PROJECT_NAME = os.environ.get("CODEBUILD_SCAN_PROJECT", "IacScanPolicyValidator")
 BUILD_ROLE_ARN = os.environ.get("CODEBUILD_SERVICE_ROLE_ARN", "")
-REPO_HTTP_URL = os.environ.get("CODECOMMIT_REPO_URL", "")
 EXPECTED_ACCOUNT = os.environ.get("EXPECTED_AWS_ACCOUNT_ID", "")
 
 BUILDSPEC_YAML = """version: 0.2
@@ -23,21 +21,18 @@ phases:
   build:
     commands:
       - cfn-policy-validator validate --template-path template.yaml --region $AWS_DEFAULT_REGION
+      - cfn-policy-validator check-access-not-granted --template-path template.yaml --region $AWS_DEFAULT_REGION --actions s3:PutBucketPolicy
 """
 
 LEAST_PRIVILEGE_POLICY = {
     "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "CodeBuildScannerControl",
-            "Effect": "Allow",
-            "Action": [
-                "codebuild:CreateProject", "codebuild:BatchGetProjects",
-                "codebuild:DeleteProject", "iam:PassRole", "sts:GetCallerIdentity"
-            ],
-            "Resource": "*"
-        }
-    ]
+    "Statement": [{
+        "Sid": "CodeBuildScannerControl",
+        "Effect": "Allow",
+        "Action": ["codebuild:CreateProject", "codebuild:BatchGetProjects",
+                   "codebuild:DeleteProject", "iam:PassRole", "sts:GetCallerIdentity"],
+        "Resource": "*"
+    }]
 }
 
 def verify_account_lock(sts_client):
@@ -46,16 +41,15 @@ def verify_account_lock(sts_client):
         raise RuntimeError(f"Account lock violation: {account_id}")
     return account_id
 
-def ensure_scan_project(cb_client, project_name, role_arn, repo_url):
+def ensure_scan_project(cb_client, project_name, role_arn):
     existing = cb_client.batch_get_projects(names=[project_name]).get("projects", [])
     if existing:
         return {"projectArn": existing[0]["arn"], "created": False}
-    fallback_url = "https" + "://git-codecommit." + REGION + ".amazonaws" + ".com/v1/repos/vault-iam-policy-iac-repo"
     resp = cb_client.create_project(
         name=project_name,
         description="Runs IAM Access Analyzer ValidatePolicy and CheckAccessNotGranted in CI",
-        source={"type": "CODECOMMIT", "location": repo_url or fallback_url, "buildspec": BUILDSPEC_YAML},
-        artifacts={"type": "NO_ARTIFACTS"},
+        source={"type": "CODEPIPELINE", "buildspec": BUILDSPEC_YAML},
+        artifacts={"type": "CODEPIPELINE"},
         environment={"type": "LINUX_CONTAINER", "computeType": "BUILD_GENERAL1_SMALL", "image": "aws/codebuild/standard:7.0"},
         serviceRole=role_arn
     )["project"]
@@ -75,7 +69,7 @@ def run_codebuild_guard(cleanup=False):
     if cleanup:
         return {"account": account_id, "cleanup": cleanup_resources(cb, PROJECT_NAME)}
     role = BUILD_ROLE_ARN or ("arn:aws:iam::" + account_id + ":role/VaultCodeBuildScannerRole")
-    return {"account": account_id, "project": ensure_scan_project(cb, PROJECT_NAME, role, REPO_HTTP_URL)}
+    return {"account": account_id, "project": ensure_scan_project(cb, PROJECT_NAME, role)}
 
 if __name__ == "__main__":
     print(json.dumps(run_codebuild_guard(cleanup=False), indent=2))

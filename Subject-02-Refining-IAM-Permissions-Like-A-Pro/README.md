@@ -57,8 +57,8 @@ Deploys a least-privilege AWS Lambda validator function (`LambdaPolicyValidatorF
 - **Async Q&A 1:** *Why wait on `function_active_v2`?* Ensures the function leaves `Pending` state before EventBridge attaches targets.
 - **Async Q&A 2:** *What order does `cleanup_resources()` follow?* Deletes the Lambda function first, then removes the inline policy and IAM role.
 
-### 12. `code_12_codecommit_policy_repo_guard.py`
-Provisions a guarded AWS CodeCommit repository (`vault-iam-policy-iac-repo`) with an initialized `main` branch to centralize IAM policies and IaC definitions under version control.
+### 12. `code_12_github_s3_policy_source_guard.py` (Linked Notes: [1, 6, 11, 12])
+Configures an AWS CodeConnections GitHub connection and a version-enabled Amazon S3 source vault to replace legacy CodeCommit repositories in new AWS accounts.
 - **Async Q&A 1:** *Why commit an initial `README.md`?* Creates the `main` branch reference so downstream CodePipeline runs succeed immediately.
 - **Async Q&A 2:** *How are duplicate repositories prevented?* Paginates `list_repositories` before creating a new repository.
 
@@ -68,7 +68,7 @@ Configures an AWS CodeBuild project (`IacScanPolicyValidator`) running `cfn-poli
 - **Async Q&A 2:** *How does the build fail on bad policies?* `cfn-policy-validator` exits non-zero when blocking findings appear.
 
 ### 14. `code_14_codepipeline_security_gate.py`
-Builds a two-stage AWS CodePipeline (`VaultIamPolicySecurityGate`) connecting CodeCommit (`Source`) directly to CodeBuild (`SecurityScan`) for automated shift-left IAM validation.
+Builds a two-stage AWS CodePipeline (`VaultIamPolicySecurityGate`) connecting GitHub via `CodeStarSourceConnection` (`Source`) directly to CodeBuild (`SecurityScan`) for automated shift-left IAM validation.
 - **Async Q&A 1:** *Why pass `SourceOut` between stages?* Hands the exact Git commit snapshot directly to the CodeBuild scanner.
 - **Async Q&A 2:** *How are existing pipelines handled?* Catches `PipelineNotFoundException` to create only missing pipelines.
 
@@ -88,7 +88,7 @@ Creates a CloudWatch metric alarm (`VaultValidatorLambdaErrorAlarm`) monitoring 
 - **Async Q&A 2:** *What if `SNS_ALERT_TOPIC_ARN` is empty?* Sets `ActionsEnabled` to `False` so provisioning still succeeds cleanly.
 
 ### 18. `code_18_sandbox_master_teardown_guard.py`
-Executes a deterministic reverse-order cleanup across the workshop stack (CodePipeline -> CodeBuild -> CodeCommit -> EventBridge -> Lambda -> Alarm -> Analyzers) requiring `confirm_teardown=True`.
+Executes a deterministic reverse-order cleanup across the workshop stack (CodePipeline -> CodeBuild -> CodeConnections -> EventBridge -> Lambda -> Alarm -> Analyzers) requiring `confirm_teardown=True`.
 - **Async Q&A 1:** *Why default `confirm_teardown` to `False`?* Prevents accidental resource deletion without explicit operator confirmation.
 - **Async Q&A 2:** *Why remove EventBridge targets before `delete_rule`?* Prevents `ValidationException` on active rules.
 

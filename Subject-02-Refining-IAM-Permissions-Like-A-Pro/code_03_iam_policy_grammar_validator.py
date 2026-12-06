@@ -1,6 +1,7 @@
 # Topic: IAM Policy Grammar Validator
 # Keywords/Synonyms: ValidatePolicy, IAM Grammar, Wildcard PassRole, Security Warning
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [3, 4, 8, 9]
 
 import os
 import json

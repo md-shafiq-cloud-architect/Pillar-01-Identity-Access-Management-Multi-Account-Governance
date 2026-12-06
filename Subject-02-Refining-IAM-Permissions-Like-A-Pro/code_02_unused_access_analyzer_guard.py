@@ -1,6 +1,7 @@
 # Topic: Unused Access Analyzer Guard
 # Keywords/Synonyms: Unused Access Analyzer, UnusedIAMRole, UnusedPermissions, 1-Day Retention
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [5, 10]
 
 import os
 import json

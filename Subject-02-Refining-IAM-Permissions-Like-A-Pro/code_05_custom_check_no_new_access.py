@@ -1,6 +1,7 @@
 # Topic: Custom Check No New Access
 # Keywords/Synonyms: CheckNoNewAccess, Privilege Escalation Diff, Baseline Policy Guard
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [5, 6]
 
 import os
 import json

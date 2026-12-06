@@ -1,6 +1,7 @@
 # Topic: SecOps DevOps Boundary Guard
 # Keywords/Synonyms: Permissions Boundary, DevOpsRole Guardrail, Deny Boundary Deletion
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [5, 11, 12]
 
 import os
 import json

@@ -1,6 +1,7 @@
 # Topic: S3 Permissions Artifact Guard
 # Keywords/Synonyms: permissions.json Bucket, Block Public Access, AES-256, TLS Only
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [1, 6, 9]
 
 import os
 import json

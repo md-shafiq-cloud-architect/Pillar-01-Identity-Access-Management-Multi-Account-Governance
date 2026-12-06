@@ -1,6 +1,7 @@
 # Topic: CloudTrail Policy Generator
 # Keywords/Synonyms: StartPolicyGeneration, GetGeneratedPolicy, CloudTrail Least Privilege
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [13]
 
 import os
 import json

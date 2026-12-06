@@ -1,6 +1,7 @@
 # Topic: EventBridge Unused Access Rule
 # Keywords/Synonyms: WorkshopUnusedAccess-EventBridgeRule, Unused Access Finding Routing
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [10]
 
 import os
 import json

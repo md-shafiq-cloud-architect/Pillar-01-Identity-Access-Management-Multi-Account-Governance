@@ -1,6 +1,7 @@
 # Topic: External Access Analyzer Guard
 # Keywords/Synonyms: IAM Access Analyzer, External Access, Cross-Account, Public Resource Audit
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-02-Refining-IAM-Permissions-Like-A-Pro
+# Linked Notes: Subject-02 -> Notes [3, 13]
 
 import os
 import json
