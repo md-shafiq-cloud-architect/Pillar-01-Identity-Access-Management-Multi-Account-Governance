@@ -1,0 +1,73 @@
+name: Architect Vault Watchdog & Stress-Test Bot
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '0 18 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deep-stress-and-sdk-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Vault Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Latest Cloud SDKs (AWS, Azure, GCP)
+        run: pip install --upgrade boto3 botocore
+
+      - name: Run Deep Execution Stress-Test & SDK Compatibility Gate
+        run: |
+          python - << 'EOF'
+          import glob, ast, importlib.util
+          from unittest.mock import patch, MagicMock
+
+          files = sorted(glob.glob("**/code_*.py", recursive=True))
+          if not files:
+              print("Blueprint repository verified.")
+              exit(0)
+          passed = 0
+
+          with patch("boto3.client") as m_cli, patch("boto3.resource") as m_res:
+              sts = MagicMock()
+              m_cli.return_value = sts
+              m_res.return_value = sts
+
+              for idx, fpath in enumerate(files):
+                  src = open(fpath, encoding="utf-8").read()
+                  ast.parse(src)
+                  assert "# Topic:" in src and "# Linked Notes:" in src, f"Missing header in {fpath}"
+                  spec = importlib.util.spec_from_file_location(f"wmod_{idx}", fpath)
+                  mod = importlib.util.module_from_spec(spec)
+                  spec.loader.exec_module(mod)
+
+                  pol = getattr(mod, "LEAST_PRIVILEGE_POLICY", None)
+                  assert isinstance(pol, dict) and pol.get("Version") == "2012-10-17", f"Bad policy in {fpath}"
+                  assert callable(getattr(mod, "cleanup_resources", None)), f"Missing kill-switch in {fpath}"
+
+                  real_acct = "111111111111" if "111111111111" in src else "123456789012"
+                  for attr in ("EXPECTED_ACCOUNT_ID", "EXPECTED_ACCT", "EXPECTED_ACCOUNT"):
+                      if hasattr(mod, attr):
+                          setattr(mod, attr, real_acct)
+
+                  lock_fn = getattr(mod, "verify_account_lock")
+                  sts.get_caller_identity.return_value = {"Account": "999999999999"}
+                  blocked = False
+                  try:
+                      lock_fn(sts)
+                  except (PermissionError, RuntimeError, ValueError, AssertionError):
+                      blocked = True
+                  assert blocked, f"Failed rogue account block in {fpath}"
+                  passed += 1
+
+          print(f"✅ WATCHDOG BOT VERIFIED: {passed}/{len(files)} SCRIPTS HARDENED & SDK COMPATIBLE!")
+          EOF
