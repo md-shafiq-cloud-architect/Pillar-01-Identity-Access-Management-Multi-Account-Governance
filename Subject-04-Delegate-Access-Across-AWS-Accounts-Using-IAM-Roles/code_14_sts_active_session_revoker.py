@@ -1,6 +1,7 @@
 # Topic: STS Active Session Kill-Switch
 # Keywords/Synonyms: AWSRevokeOlderSessions, TokenIssueTime, KillSwitch, Revoke
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [93, 132, 137]
 import json
 from datetime import datetime, timezone
 import boto3

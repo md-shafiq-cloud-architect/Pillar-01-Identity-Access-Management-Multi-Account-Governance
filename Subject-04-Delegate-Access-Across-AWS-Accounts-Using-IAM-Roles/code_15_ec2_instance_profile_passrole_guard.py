@@ -1,6 +1,7 @@
 # Topic: EC2 Instance Profile & PassRole Guard
 # Keywords/Synonyms: InstanceProfile, PassRole, PassedToService, IMDSv2, EC2
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [79, 92, 104, 105, 261]
 import json
 import boto3
 from botocore.exceptions import ClientError

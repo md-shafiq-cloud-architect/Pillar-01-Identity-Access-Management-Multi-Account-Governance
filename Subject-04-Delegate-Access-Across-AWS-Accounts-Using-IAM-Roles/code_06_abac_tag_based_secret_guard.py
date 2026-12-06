@@ -1,6 +1,7 @@
 # Topic: ABAC Tag-Based Secret Guard
 # Keywords/Synonyms: ABAC, PrincipalTag, ResourceTag, SecretsManager, TagLock
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [3, 142, 144, 163, 164]
 import json
 import boto3
 from botocore.exceptions import ClientError

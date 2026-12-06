@@ -1,6 +1,7 @@
 # Topic: SAML 2.0 IdP & Regional Role Guard
 # Keywords/Synonyms: SAML, Federation, AssumeRoleWithSAML, RegionalEndpoint
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [6, 7, 8, 83, 112, 113, 114, 263]
 import json
 import boto3
 from botocore.exceptions import ClientError

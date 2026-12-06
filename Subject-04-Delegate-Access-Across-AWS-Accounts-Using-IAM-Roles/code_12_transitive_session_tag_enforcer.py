@@ -1,6 +1,7 @@
 # Topic: Transitive Session Tag Enforcer
 # Keywords/Synonyms: TransitiveTagKeys, TagSession, RoleChaining, ABAC
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [4, 69, 152]
 import json
 import boto3
 from botocore.exceptions import ClientError

@@ -1,6 +1,7 @@
 # Topic: Access Analyzer Zelkova Policy Gate
 # Keywords/Synonyms: CheckNoNewAccess, CheckAccessNotGranted, ValidatePolicy, Zelkova
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [171, 250, 251, 252]
 import json
 import boto3
 from botocore.exceptions import ClientError

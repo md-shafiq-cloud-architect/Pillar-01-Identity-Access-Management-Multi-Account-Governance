@@ -1,6 +1,7 @@
 # Topic: CloudTrail Least-Privilege Policy Generator
 # Keywords/Synonyms: StartPolicyGeneration, GetGeneratedPolicy, CloudTrail, LeastPrivilege
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [29, 90, 167, 253]
 from datetime import datetime, timedelta, timezone
 import boto3
 from botocore.exceptions import ClientError

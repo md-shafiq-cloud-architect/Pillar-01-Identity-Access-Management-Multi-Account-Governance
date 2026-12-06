@@ -1,6 +1,7 @@
 # Topic: Cross-Account S3 Role Delegation
 # Keywords/Synonyms: AssumeRole, CrossAccount, S3, LeastPrivilege, SecureTransport
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [1, 72, 91, 165]
 import json
 import boto3
 from botocore.exceptions import ClientError

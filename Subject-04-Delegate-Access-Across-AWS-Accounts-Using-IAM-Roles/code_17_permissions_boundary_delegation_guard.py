@@ -1,6 +1,7 @@
 # Topic: Permissions Boundary Delegation Guard
 # Keywords/Synonyms: PermissionsBoundary, DelegatedAdmin, PrivilegeEscalation
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [160, 162]
 import json
 import boto3
 from botocore.exceptions import ClientError

@@ -1,6 +1,7 @@
 # Topic: ExternalId Confused Deputy Guard
 # Keywords/Synonyms: ExternalId, ConfusedDeputy, ThirdPartyAudit, AssumeRole
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [70, 74, 78]
 import json
 import secrets
 import boto3

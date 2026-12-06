@@ -1,6 +1,7 @@
 # Topic: Unused Credentials & Stale Role Reaper
 # Keywords/Synonyms: CredentialRotation, InactiveKeys, StaleRoles, AccessKeyLastUsed
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [35, 39, 40, 58, 59, 98, 179, 212]
 from datetime import datetime, timezone
 import boto3
 from botocore.exceptions import ClientError

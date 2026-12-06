@@ -1,6 +1,7 @@
 # Topic: Session Policy Privilege Narrower
 # Keywords/Synonyms: SessionPolicy, PolicyIntersection, PrivilegeNarrowing, STS
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [103, 128, 130, 133]
 import json
 import boto3
 from botocore.exceptions import ClientError

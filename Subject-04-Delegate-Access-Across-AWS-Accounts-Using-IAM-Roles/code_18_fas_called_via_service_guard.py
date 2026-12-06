@@ -1,6 +1,7 @@
 # Topic: Forward Access Sessions (FAS) S3 Guard
 # Keywords/Synonyms: CalledVia, ViaAWSService, ForwardAccessSessions, Athena, VPC
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [166]
 import json
 import boto3
 from botocore.exceptions import ClientError

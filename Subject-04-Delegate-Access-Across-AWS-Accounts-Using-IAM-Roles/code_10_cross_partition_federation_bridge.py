@@ -1,6 +1,7 @@
 # Topic: Cross-Partition JWT Federation Bridge
 # Keywords/Synonyms: CrossPartition, GovCloud, China, AssumeRoleWithWebIdentity
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [123, 124, 125, 126]
 import json
 import boto3
 from botocore import UNSIGNED

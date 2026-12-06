@@ -1,6 +1,7 @@
 # Topic: Outbound Web Identity JWT Guard
 # Keywords/Synonyms: GetWebIdentityToken, OutboundFederation, JWT, ES384, ZeroSecret
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [119, 120, 121, 122]
 import json
 import boto3
 from botocore.exceptions import ClientError

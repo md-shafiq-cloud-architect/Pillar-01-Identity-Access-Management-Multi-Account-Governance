@@ -1,6 +1,7 @@
 # Topic: AssumeRoot Emergency S3 Unlock
 # Keywords/Synonyms: AssumeRoot, S3UnlockBucketPolicy, RegionalSTS, RootSession
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [12, 217]
 import boto3
 from botocore.exceptions import ClientError
 

@@ -1,6 +1,7 @@
 # Topic: MFA Enforced AssumeRole Guard
 # Keywords/Synonyms: MFA, MultiFactorAuthPresent, MultiFactorAuthAge, EC2
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [5, 52, 53, 54]
 import json
 import boto3
 from botocore.exceptions import ClientError

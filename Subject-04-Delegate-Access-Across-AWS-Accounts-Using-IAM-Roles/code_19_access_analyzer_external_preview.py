@@ -1,6 +1,7 @@
 # Topic: Access Analyzer External Access Preview
 # Keywords/Synonyms: AccessAnalyzer, CreateAccessPreview, PublicAccess, S3Policy
 # Cloud, Pillar & Subject: AWS | Pillar-01 | Subject-04-Delegate-Access-Across-AWS-Accounts-Using-IAM-Roles
+# Linked Notes: Subject-04 -> Notes [223, 227, 247, 248, 249]
 import json
 import time
 import boto3
