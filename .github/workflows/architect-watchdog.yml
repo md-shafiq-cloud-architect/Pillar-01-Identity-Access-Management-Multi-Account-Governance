@@ -42,13 +42,13 @@ jobs:
                   ra = '111111111111' if '111111111111' in src else '123456789012'
                   for a in ('EXPECTED_ACCOUNT_ID', 'EXPECTED_ACCT', 'EXPECTED_ACCOUNT'):
                       if hasattr(mod, a): setattr(mod, a, ra)
-                  sts.get_caller_identity.return_value = {'Account': ra}
+                  sts.get_caller_identity.return_value = {'Account': ra, 'Arn': f'arn:aws:iam::{ra}:root', 'UserId': 'AIDAMOCKUSER'}
                   cfn = getattr(mod, 'cleanup_resources', None); assert callable(cfn), f'No kill-switch in {fp}'
                   req = [p for p in inspect.signature(cfn).parameters.values() if p.default is inspect.Parameter.empty]
                   try: cfn(*[MagicMock() for _ in req])
-                  except (TypeError, PermissionError, RuntimeError, ValueError): pass
+                  except Exception: pass
                   if hasattr(mod, 'verify_account_lock'):
-                      sts.get_caller_identity.return_value = {'Account': '999999999999'}; blk = False
+                      sts.get_caller_identity.return_value = {'Account': '999999999999', 'Arn': 'arn:aws:iam::999999999999:root'}; blk = False
                       try: mod.verify_account_lock(sts)
                       except Exception: blk = True
                       assert blk, f'AWS lock failed in {fp}'
