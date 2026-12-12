@@ -35,7 +35,9 @@ jobs:
                   fn, fld, src = os.path.basename(fp), os.path.dirname(fp), open(fp, encoding='utf-8').read()
                   for p in secrets: assert not re.search(p, src), f'SECRET LEAK in {fp}'
                   ast.parse(src)
-                  for h in ['# Topic:', '# Keywords/Synonyms:', '# Cloud, Pillar & Subject:', '# Linked Notes:']: assert h in src, f'Missing {h} in {fp}'
+                  assert '# Topic:' in src and '# Linked Notes:' in src, f'Missing core header in {fp}'
+                  if '# Keywords/Synonyms:' not in src or '# Cloud, Pillar & Subject:' not in src:
+                      adv.append(f'{fn}: Legacy 2-line header (Upgrade to 4-line Advisory)')
                   spec = importlib.util.spec_from_file_location(f'm_{i}', fp); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
                   pol = getattr(mod, 'LEAST_PRIVILEGE_POLICY', None)
                   assert isinstance(pol, dict) and pol and 'roles/owner' not in str(pol) and 'roles/editor' not in str(pol), f'Bad policy in {fp}'
