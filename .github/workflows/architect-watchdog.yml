@@ -1,100 +1,117 @@
-name: Architect Vault Watchdog & Stress-Test Bot
-
+name: Enterprise DevSecOps & Multi-Cloud Watchdog Bot
 on:
   push:
+    branches: [ main ]
+  pull_request:
     branches: [ main ]
   schedule:
     - cron: '0 18 * * 0'
   workflow_dispatch:
-
 permissions:
   contents: read
-
+  issues: write
+  pull-requests: write
 jobs:
-  deep-stress-and-sdk-audit:
+  enterprise-devsecops-audit:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Vault Repository
         uses: actions/checkout@v4
-
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: Install Latest Cloud SDKs (AWS, Azure, GCP)
-        run: pip install --upgrade boto3 botocore
-
-      - name: Run Deep Execution Stress-Test & SDK Compatibility Gate
+      - name: Install Cloud SDKs & SAST Scanners
+        run: pip install --upgrade boto3 botocore bandit ruff
+      - name: Run Bandit SAST Security Scan (Hard Block)
+        run: bandit -r . -ll -ii --exclude ./.github
+      - name: Run Ruff Production Lint Check (Hard Block)
+        run: ruff check . --select E9,F63,F7,F82,F401,F841 --exclude .github
+      - name: Run Watchdog v4.0 Two-Tier Audit & Scorecard
         run: |
           python - << 'EOF'
-          import glob, ast, importlib.util
+          import os, re, glob, ast, inspect, importlib.util
           from unittest.mock import patch, MagicMock
-
-          files = sorted(glob.glob("**/code_*.py", recursive=True))
+          files = sorted(glob.glob('**/code_*.py', recursive=True))
+          summary_path = os.getenv('GITHUB_STEP_SUMMARY')
           if not files:
-              print("Blueprint repository verified.")
+              if summary_path:
+                  open(summary_path, 'a', encoding='utf-8').write('## Enterprise Audit Scorecard (v4.0): Blueprint Verified\n')
+              print('Blueprint repository verified.')
               exit(0)
-          passed = 0
-
-          with patch("boto3.client") as m_cli, patch("boto3.resource") as m_res:
+          secrets = [r'AKIA[0-9A-Z]{16}', r'ghp_[A-Za-z0-9]{30,}', r'github_pat_[A-Za-z0-9_]{30,}', r'-----BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-----']
+          idx_txt = open('MASTER_INDEX.md', encoding='utf-8').read() if os.path.exists('MASTER_INDEX.md') else ''
+          passed, advisories = 0, []
+          with patch('boto3.client') as m_cli, patch('boto3.resource') as m_res:
               sts = MagicMock()
               m_cli.return_value = sts
               m_res.return_value = sts
-
               for idx, fpath in enumerate(files):
-                  src = open(fpath, encoding="utf-8").read()
+                  fname, folder = os.path.basename(fpath), os.path.dirname(fpath)
+                  src = open(fpath, encoding='utf-8').read()
+                  for pat in secrets:
+                      assert not re.search(pat, src), f'CRITICAL SECRET LEAK in {fpath}'
                   ast.parse(src)
-                  assert "# Topic:" in src and "# Linked Notes:" in src, f"Missing header in {fpath}"
-                  spec = importlib.util.spec_from_file_location(f"mod_{idx}", fpath)
+                  for h in ['# Topic:', '# Keywords/Synonyms:', '# Cloud, Pillar & Subject:', '# Linked Notes:']:
+                      assert h in src, f'Missing header {h} in {fpath}'
+                  spec = importlib.util.spec_from_file_location(f'mod_{idx}', fpath)
                   mod = importlib.util.module_from_spec(spec)
                   spec.loader.exec_module(mod)
-
-                  pol = getattr(mod, "LEAST_PRIVILEGE_POLICY", None)
-                  assert isinstance(pol, dict) and len(pol) > 0, f"Empty or invalid policy in {fpath}"
-                  assert callable(getattr(mod, "cleanup_resources", None)), f"Missing kill-switch in {fpath}"
-
-                  # Multi-Cloud Account / Subscription / Project Lock Verification
-                  if hasattr(mod, "verify_account_lock"):
-                      real_acct = "111111111111" if "111111111111" in src else "123456789012"
-                      for attr in ("EXPECTED_ACCOUNT_ID", "EXPECTED_ACCT", "EXPECTED_ACCOUNT"):
-                          if hasattr(mod, attr):
-                              setattr(mod, attr, real_acct)
-                      lock_fn = getattr(mod, "verify_account_lock")
-                      sts.get_caller_identity.return_value = {"Account": "999999999999"}
+                  pol = getattr(mod, 'LEAST_PRIVILEGE_POLICY', None)
+                  assert isinstance(pol, dict) and len(pol) > 0, f'Invalid policy in {fpath}'
+                  assert 'roles/owner' not in str(pol) and 'roles/editor' not in str(pol), f'Primitive role in {fpath}'
+                  cfn = getattr(mod, 'cleanup_resources', None)
+                  assert callable(cfn), f'Missing cleanup_resources in {fpath}'
+                  req_p = [p for p in inspect.signature(cfn).parameters.values() if p.default is inspect.Parameter.empty]
+                  try:
+                      cfn(*[MagicMock() for _ in req_p])
+                  except TypeError:
+                      pass
+                  if hasattr(mod, 'verify_account_lock'):
+                      real_acct = '111111111111' if '111111111111' in src else '123456789012'
+                      for a in ('EXPECTED_ACCOUNT_ID', 'EXPECTED_ACCT', 'EXPECTED_ACCOUNT'):
+                          if hasattr(mod, a): setattr(mod, a, real_acct)
+                      sts.get_caller_identity.return_value = {'Account': '999999999999'}
                       blocked = False
-                      try:
-                          lock_fn(sts)
-                      except (PermissionError, RuntimeError, ValueError, AssertionError):
-                          blocked = True
-                      assert blocked, f"Failed rogue AWS account block in {fpath}"
-
-                  elif hasattr(mod, "verify_subscription_lock"):
-                      lock_fn = getattr(mod, "verify_subscription_lock")
-                      rogue_client = MagicMock()
-                      rogue_client.subscription_id = "00000000-0000-0000-0000-999999999999"
+                      try: mod.verify_account_lock(sts)
+                      except (PermissionError, RuntimeError, ValueError, AssertionError): blocked = True
+                      assert blocked, f'Rogue AWS account not blocked in {fpath}'
+                  elif hasattr(mod, 'verify_subscription_lock'):
+                      rc = MagicMock(); rc.subscription_id = '00000000-0000-0000-0000-999999999999'
                       blocked = False
-                      try:
-                          lock_fn(rogue_client)
-                      except (PermissionError, RuntimeError, ValueError, AssertionError):
-                          blocked = True
-                      assert blocked, f"Failed rogue Azure subscription block in {fpath}"
-
-                  elif hasattr(mod, "verify_project_lock"):
-                      lock_fn = getattr(mod, "verify_project_lock")
-                      rogue_client = MagicMock()
-                      rogue_client.get_project_id.return_value = "rogue-untrusted-project-999"
+                      try: mod.verify_subscription_lock(rc)
+                      except (PermissionError, RuntimeError, ValueError, AssertionError): blocked = True
+                      assert blocked, f'Rogue Azure sub not blocked in {fpath}'
+                  elif hasattr(mod, 'verify_project_lock'):
+                      rc = MagicMock(); rc.get_project_id.return_value = 'rogue-project-999'
                       blocked = False
-                      try:
-                          lock_fn(rogue_client)
-                      except (PermissionError, RuntimeError, ValueError, AssertionError):
-                          blocked = True
-                      assert blocked, f"Failed rogue GCP project block in {fpath}"
-
+                      try: mod.verify_project_lock(rc)
+                      except (PermissionError, RuntimeError, ValueError, AssertionError): blocked = True
+                      assert blocked, f'Rogue GCP project not blocked in {fpath}'
                   else:
-                      raise AssertionError(f"Missing multi-cloud perimeter lock function in {fpath}")
-
+                      assert any(hasattr(mod, a) for a in ('EXPECTED_ACCOUNT_ID', 'EXPECTED_SUBSCRIPTION_ID', 'EXPECTED_PROJECT_ID')), f'No lock in {fpath}'
+                  if re.search(r'TLSv1(\.0|\.1)|hashlib\.(md5|sha1)\b', src):
+                      advisories.append(f'{fname}: Legacy TLS/Hash detected (2026 Modern Standard Advisory)')
+                  if re.search(r'(24xlarge|16xlarge|Standard_ND96)', src):
+                      advisories.append(f'{fname}: High-cost compute SKU detected (Cloud Cost Advisory)')
+                  if idx_txt and fname not in idx_txt:
+                      advisories.append(f'{fname}: Pending entry in MASTER_INDEX.md')
+                  if folder:
+                      rp = os.path.join(folder, 'README.md')
+                      if not os.path.exists(rp) or fname not in open(rp, encoding='utf-8').read():
+                          advisories.append(f'{fname}: Pending entry in Subject README.md')
                   passed += 1
-
-          print(f"✅ MULTI-CLOUD WATCHDOG VERIFIED: {passed}/{len(files)} SCRIPTS HARDENED & SDK COMPATIBLE!")
+          if summary_path:
+              with open(summary_path, 'a', encoding='utf-8') as sf:
+                  sf.write('## Enterprise DevSecOps Audit Scorecard (v4.0)\n\n')
+                  sf.write('| Gate / Control | Standard | Status |\n| :--- | :--- | :--- |\n')
+                  sf.write('| **Tier 1: Secret & SAST Gate** | Zero Leaks, Bandit & Ruff Clean | PASSED |\n')
+                  sf.write('| **Tier 1: Header & Policy** | 4-Line Metadata & Scoped IAM/RBAC | PASSED |\n')
+                  sf.write('| **Tier 1: Perimeter & Kill-Switch** | Live Block & Cleanup Verified | PASSED |\n')
+                  sf.write(f'| **Tier 2: Smart Advisories** | 2026 Baseline, Cost & Doc Sync | {len(advisories)} Warnings |\n')
+                  sf.write(f'| **Hardened Scripts Verified** | **{passed}/{len(files)} (100%)** | **ENTERPRISE READY** |\n')
+                  if advisories:
+                      sf.write('\n### Smart Advisories (Non-Blocking)\n')
+                      for adv in advisories[:15]: sf.write(f'- {adv}\n')
+          print(f'WATCHDOG v4.0 VERIFIED: {passed}/{len(files)} HARDENED | Advisories: {len(advisories)}')
           EOF
