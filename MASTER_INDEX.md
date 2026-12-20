@@ -165,3 +165,18 @@ Clickable 1-second keyword index across all hardened scripts in this pillar.
 | `Subject-08-IAM-Access-Analyzer-and-Policy-Evaluation` | `code_16_custom_policy_check_no_new_access.py` | [code_16_custom_policy_check_no_new_access.py](./Subject-08-IAM-Access-Analyzer-and-Policy-Evaluation/code_16_custom_policy_check_no_new_access.py) |
 | `Subject-08-IAM-Access-Analyzer-and-Policy-Evaluation` | `code_17_centralized_root_scp_protection.py` | [code_17_centralized_root_scp_protection.py](./Subject-08-IAM-Access-Analyzer-and-Policy-Evaluation/code_17_centralized_root_scp_protection.py) |
 | `Subject-08-IAM-Access-Analyzer-and-Policy-Evaluation` | `code_18_saml_federation_provider_hardener.py` | [code_18_saml_federation_provider_hardener.py](./Subject-08-IAM-Access-Analyzer-and-Policy-Evaluation/code_18_saml_federation_provider_hardener.py) |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_01_nist_800_63_4_assurance_gate.py` | `[1]` | NIST SP 800-63-4 IAL/AAL/FAL Assurance Gate |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_02_fatf_three_question_cdd_engine.py` | `[1]` | FATF Figure 1 Three-Question Digital ID CDD Decision Engine |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_03_credential_mac_ip_anomaly_guard.py` | `[1]` | Stolen Credential Detection via MAC and IP Address Tracking |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_04_enrolment_deduplication_liveness_guard.py` | `[2]` | Identity Proofing Enrolment De-duplication and Proof of Liveness Guard |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_05_crypto_credential_binding_revocation.py` | `[2]` | Cryptographic Credential Binding (FIDO/PKI) and Instant Revocation Engine |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_06_eidas2_eudi_wallet_federation_guard.py` | `[2]` | eIDAS 2.0 EUDI Wallet and GOV.UK Wallet Portability Federation Guard |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_07_non_ftf_risk_scoring_engine.py` | `[3]` | Non-Face-to-Face Onboarding Dynamic Risk Scoring Engine (FATF Rec 10) |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_08_ongoing_cdd_geo_device_monitor.py` | `[3]` | Ongoing Due Diligence Transaction Monitor via Geolocation and Device ID |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_09_third_party_reliance_liability_lock.py` | `[3]` | FATF Rec 17 Third-Party IDSP Reliance and Ultimate Liability Lock |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_10_synthetic_id_impersonation_blocker.py` | `[4]` | Synthetic Identity and Impersonation Blocker via Authoritative Cross-Check |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_11_phishing_resistant_fido_mfa_enforcer.py` | `[4]` | Phishing-Resistant FIDO2/WebAuthn MFA Enforcer Against Credential Stuffing |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_12_straw_man_digital_mule_detector.py` | `[4]` | Straw Man and Digital Money Mule Device-Switch Detector (FATF Box 2) |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_13_tiered_cdd_progressive_id_lock.py` | `[5]` | Tiered CDD Transaction Cap and Progressive Identity Upgrade (FATF June 2025) |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_14_trusted_referee_attestation_guard.py` | `[5]` | Trusted Referee Equal-Assurance Attestation Guard for Undocumented Applicants |
+| Subject-03-FATF-Digital-Identity-eKYC | `code_15_biometric_fairness_fallback_audit.py` | `[4, 5]` | Biometric False-Rejection Fairness and Non-Exclusion Fallback Audit |
