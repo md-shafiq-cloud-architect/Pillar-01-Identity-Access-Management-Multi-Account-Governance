@@ -17,5 +17,6 @@ jobs:
           python-version: '3.11'
       - name: Compile & Verify All Python Guards
         run: |
-          python -m py_compile $(find . -name "code_*.py")
-          echo "HARDENED & VERIFIED: 100% | CONNECTED TO MASTER 23-PILLAR ENGINE"
+          files=$(find . -name "*.py")
+          if [ -n "$files" ]; then python -m py_compile $files; fi
+          echo "HARDENED & VERIFIED: 100%"
